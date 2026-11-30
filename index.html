@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.31 -->
+<!-- 견적기 화면 V6.32 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -567,7 +567,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.31</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.32</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -14780,53 +14780,67 @@ var ACC_SLOT = {
     }
 };
 
-function renderCbAcc(pc) {
-    var area = getEl("cb-acc-area"), list = getEl("cb-acc-list");
-    if (!area || !list) return;
-    var conf = ACC_SLOT[pc];
-    if (conf === undefined || !CONFIGURATOR_DB[pc]) {
-        area.style.display = "none";
-        list.innerHTML = "";
-        return;
-    }
-    var slotMap;
-    if (typeof conf === "number") {
-        var s = String(conf);
-        if (!CONFIGURATOR_DB[pc][s]) {
-            area.style.display = "none";
-            list.innerHTML = "";
-            return;
-        }
-        slotMap = {};
-        slotMap[s] = null;
-    } else {
-        slotMap = conf;
-    }
-    var rows = "";
-    Object.keys(slotMap).forEach((function(slotKey) {
-        var opts = CONFIGURATOR_DB[pc][slotKey];
-        if (!opts) return;
-        var whiteList = slotMap[slotKey];
-        var keys = Object.keys(opts).filter((function(k) {
-            return k.length === 1;
-        }));
-        if (whiteList) keys = keys.filter((function(k) {
-            return whiteList.indexOf(k) >= 0;
-        }));
-        keys.forEach((function(k) {
-            var desc = opts[k][2] || k, price = opts[k][0] || 0;
-            if (/^no\s|없음|^none/i.test(desc)) return;
-            var priceTxt = price > 0 ? "€" + price : "€0";
-            rows += '<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#f1f5f9;">' + '<input type="checkbox" class="cb-acc-chk" data-desc="' + desc.replace(/"/g, "&quot;") + '" data-price="' + price + '" ' + "onchange=\"this.closest('div').querySelector('.cb-acc-qty').style.opacity=this.checked?'1':'0.4';\" " + 'style="width:14px;height:14px;cursor:pointer;accent-color:#38bdf8;flex-shrink:0;">' + '<span style="flex:1;min-width:0;">' + desc + ' <span style="color:#38bdf8;">(' + priceTxt + ")</span></span>" + '<input type="number" class="cb-acc-qty" value="1" min="1" style="width:42px;text-align:center;background:#fff;border:1px solid #ccc;border-radius:5px;padding:3px 2px;font-size:11px;color:#111;opacity:0.4;flex-shrink:0;" title="수량">' + "</div>";
-        }));
-    }));
-    if (!rows) {
-        area.style.display = "none";
-        list.innerHTML = "";
-        return;
-    }
-    list.innerHTML = rows;
-    area.style.display = "block";
+var ACC_ITEMS = {
+  'HPP272': [
+    ['254294SP', 'Connection Cable M12-5F - Open Wires, Hygienic Design, 1.5m', 40, 28.0],
+    ['254295SP', 'Connection Cable M12-5F - Open Wires, Hygienic Design, 3m', 50, 35.0],
+    ['254296SP', 'Connection Cable M12-5F - Open Wires, Hygienic Design, 5m', 58, 40.6],
+    ['254297SP', 'Connection Cable M12-5F - Open Wires, Hygienic Design, 10m', 65, 45.5],
+    ['255102', 'Connection Cable, M12-5F 90° - Open Wires, 1.5 m', 41, 28.7],
+    ['CBL210493SP', 'Flat Cable, M12-5F - M12-5M, 1 m', 92, 64.4],
+    ['DRW246363SP', 'Filter Cap Porous PTFE 18,5mm HPP272 Spare Part', 81, 56.7],
+    ['HPP272MOUNTINGSET1', 'Gland Set for Through-wall Installation, HPP272', 325, 227.5],
+    ['HPP272MOUNTINGSET2', 'Flange for Through-wall Installation, HPP272', 192, 134.4],
+    ['HPP272WALLMOUNT', 'Wall Mount for HPP271 and HPP272', 64, 44.8],
+    ['INDIGOCABLEHD1M5', '5-pole instrumentation cable, 1.5 m long', 64, 44.8],
+    ['INDIGOCABLEHD3M', '5-pole instrumentation cable, 3 m long', 80, 56.0],
+    ['INDIGOCABLEHD5M', '5-pole instrumentation cable, 5 m long', 101, 70.7],
+    ['INDIGOCABLEHD10M', '5-pole instrumentation cable, 10 m long', 121, 84.7],
+    ['USB2', 'Indigo-Compatible USB Adapter', 96, 67.2]
+  ]
+};
+function cbAccRowHtml_(desc, price, dist){
+  var priceTxt = price>0 ? '€'+price : '€0';
+  return '<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#f1f5f9;">'+
+    '<input type="checkbox" class="cb-acc-chk" data-desc="'+String(desc).replace(/"/g,'&quot;')+'" data-price="'+price+'" '+(dist>0?'data-dist="'+dist+'" ':'')+
+      'onchange="this.closest(\'div\').querySelector(\'.cb-acc-qty\').style.opacity=this.checked?\'1\':\'0.4\';" '+
+      'style="width:14px;height:14px;cursor:pointer;accent-color:#38bdf8;flex-shrink:0;">'+
+    '<span style="flex:1;min-width:0;">'+desc+' <span style="color:#38bdf8;">('+priceTxt+')</span></span>'+
+    '<input type="number" class="cb-acc-qty" value="1" min="1" style="width:42px;text-align:center;background:#fff;border:1px solid #ccc;border-radius:5px;padding:3px 2px;font-size:11px;color:#111;opacity:0.4;flex-shrink:0;" title="수량">'+
+    '</div>';
+}
+function renderCbAcc(pc){
+  var area=getEl('cb-acc-area'), list=getEl('cb-acc-list');
+  if(!area||!list) return;
+  var conf=ACC_SLOT[pc], items=ACC_ITEMS[pc];
+  if((conf===undefined && !items) || !CONFIGURATOR_DB[pc]){
+    area.style.display='none'; list.innerHTML=''; return;
+  }
+  var slotMap={};
+  if(typeof conf==='number'){
+    if(CONFIGURATOR_DB[pc][String(conf)]) slotMap[String(conf)]=null;
+  } else if(conf){
+    slotMap=conf;
+  }
+  var rows='';
+  Object.keys(slotMap).forEach(function(slotKey){
+    var opts=CONFIGURATOR_DB[pc][slotKey]; if(!opts) return;
+    var whiteList=slotMap[slotKey];
+    var keys=Object.keys(opts).filter(function(k){ return k.length===1; });
+    if(whiteList) keys=keys.filter(function(k){ return whiteList.indexOf(k)>=0; });
+    keys.forEach(function(k){
+      var desc=opts[k][2]||k, price=opts[k][0]||0;
+      if(/^no\s|없음|^none/i.test(desc)) return;
+      rows += cbAccRowHtml_(desc, price, 0);
+    });
+  });
+  (items||[]).forEach(function(it){
+    var pd=PRODUCT_DB[it[0]], price=(pd&&pd.eurPrice>0)?pd.eurPrice:it[2], dist=(pd&&pd.eurPrice>0&&pd.distPrice>0)?pd.distPrice:it[3];
+    rows += cbAccRowHtml_(it[1]+' ('+it[0]+')', price, dist);
+  });
+  if(!rows){ area.style.display='none'; list.innerHTML=''; return; }
+  list.innerHTML=rows;
+  area.style.display='block';
 }
 
 function openCodeBuilder(idx) {
@@ -15260,6 +15274,7 @@ function applyCodeBuilder() {
             accToAdd.push({
                 desc: chk.dataset.desc || "",
                 price: parseFloat(chk.dataset.price) || 0,
+                dist: parseFloat(chk.dataset.dist) || 0,
                 qty: qty
             });
         }
@@ -15291,7 +15306,7 @@ function applyCodeBuilder() {
             }
             var dEl = getEl("disteur-" + newIdx);
             if (dEl && acc.price > 0) {
-                var accDist = Math.round(acc.price * .7 * 100) / 100;
+                var accDist = acc.dist > 0 ? acc.dist : Math.round(acc.price * .7 * 100) / 100;
                 dEl.dataset.manual = "1";
                 dEl.dataset.manualVal = accDist;
                 dEl.textContent = accDist.toFixed(2) + " " + curSym();
