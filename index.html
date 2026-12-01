@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.35 -->
+<!-- 견적기 화면 V6.36 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -568,7 +568,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.35</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.36</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -12353,6 +12353,23 @@ var descEditIdx = null;
 
 var descLibProduct = "";
 
+function setRepOf_(idx) {
+    var e = getEl("name-" + idx), tr = e ? e.closest("tr") : null;
+    return tr && tr.dataset.setId && tr.dataset.setPos === "0" ? tr.dataset.setId : "";
+}
+
+function setCompDescLive_(setId) {
+    try {
+        return buildRows().filter((function(r) {
+            return r.setId === setId && r.setPos > 0 && !r.deduct;
+        })).map((function(r) {
+            return r.descL && r.descL.length ? r.descL : r.desc || "";
+        })).filter(Boolean).join("||");
+    } catch (e) {
+        return "";
+    }
+}
+
 function openDescEditor(idx) {
     descEditIdx = idx;
     var codeEl = getEl("code-" + idx), nameEl = getEl("name-" + idx);
@@ -12362,14 +12379,15 @@ function openDescEditor(idx) {
     if (codeEl && codeEl.dataset.customDesc !== undefined && codeEl.dataset.customDesc !== "") {
         cur = codeEl.dataset.customDesc;
     } else {
-        cur = getAutoDescForEditor(pk, ok);
+        var repSet = setRepOf_(idx);
+        cur = repSet ? setCompDescLive_(repSet) : getAutoDescForEditor(pk, ok);
     }
     var area = getEl("desc-edit-area");
     if (area) area.value = cur.split("||").join("\n");
     var ti = getEl("desc-title-input");
     if (ti) ti.value = "";
     var sub = getEl("desc-modal-sub");
-    if (sub) sub.textContent = (nameEl && nameEl.value ? nameEl.value : "(품명 없음)") + (ok ? " / " + ok : "");
+    if (sub) sub.textContent = (nameEl && nameEl.value ? nameEl.value : "(품명 없음)") + (ok ? " / " + ok : "") + (setRepOf_(idx) ? codeEl && codeEl.dataset.customDesc ? " — 세트: 따로 적은 내용(구성품을 안 따라감 · ↺ 자동복원 후 저장하면 다시 따라감)" : " — 세트: 구성품 설명을 그대로 따라감(여기서 고치면 이 내용으로 고정)" : "");
     getEl("desc-modal").style.display = "flex";
     setTimeout((function() {
         if (area) {
@@ -12511,6 +12529,20 @@ function applyDescEditor() {
     var joined = (area.value || "").trim().split("\n").map((function(s) {
         return s.trim();
     })).filter(Boolean).join("||");
+    var repSetA = setRepOf_(descEditIdx);
+    if (repSetA && (!joined || joined === setCompDescLive_(repSetA))) {
+        delete codeEl.dataset.customDesc;
+        var dbR = getEl("descbtn-" + descEditIdx);
+        if (dbR) {
+            dbR.style.background = "rgba(148,163,184,0.15)";
+            dbR.style.borderColor = "rgba(148,163,184,0.3)";
+            dbR.style.color = "#64748b";
+            dbR.title = "상세내용(디스크립션) 편집";
+        }
+        showToast("세트 설명은 구성품 설명을 그대로 따라갑니다 ✓");
+        closeDescEditor();
+        return;
+    }
     if (joined) {
         codeEl.dataset.customDesc = joined;
         var db = getEl("descbtn-" + descEditIdx);
@@ -12551,7 +12583,8 @@ function resetDescEditor() {
     var pk = (nameEl ? nameEl.value : "").trim().toUpperCase();
     var ok = (codeEl ? codeEl.value : "").trim().toUpperCase();
     var area = getEl("desc-edit-area");
-    if (area) area.value = getAutoDescForEditor(pk, ok).split("||").join("\n");
+    var repSetR = setRepOf_(descEditIdx);
+    if (area) area.value = (repSetR ? setCompDescLive_(repSetR) : getAutoDescForEditor(pk, ok)).split("||").join("\n");
 }
 
 function applyFreeItem() {
