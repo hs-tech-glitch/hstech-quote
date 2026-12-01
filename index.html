@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.37 -->
+<!-- 견적기 화면 V6.38 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -568,7 +568,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.37</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.38</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -14253,6 +14253,9 @@ function getDatasheetName(name, code) {
     }
     if (/^HMD8[23]|^HMS8[23]|^HMW8[2389]|^TMD82|^TMW8[28]|^TMS82/.test(n)) {
         return "HMW80";
+    }
+    if (/^SPH[12]0/.test(n)) {
+        return "SPH10";
     }
     return n;
 }
