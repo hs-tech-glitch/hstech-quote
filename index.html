@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.36 -->
+<!-- 견적기 화면 V6.37 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -568,7 +568,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.36</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.37</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -11801,6 +11801,7 @@ function collectEntry() {
     var sp = (getEl("salesperson") && getEl("salesperson").value || "").split("|");
     var rows = buildRows();
     var sub = rows.reduce((function(s, r) {
+        if (r.setId && r.setPos > 0 && !r.deduct) return s;
         return s + Math.abs(r.amount || 0) * (r.deduct ? -1 : 1);
     }), 0);
     var vat = Math.round(sub * .1);
