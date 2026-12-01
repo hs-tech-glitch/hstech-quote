@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.33 -->
+<!-- 견적기 화면 V6.34 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -541,6 +541,7 @@
   input[type=number]::-webkit-inner-spin-button,
   input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   input[type=number] { -moz-appearance: textfield; }
+#items-body td[data-prev]::before{content:attr(data-prev);display:block;font-size:10px;color:#9ca3af;text-decoration:line-through;font-weight:400;line-height:1.1;}
 </style>
 
 </head>
@@ -567,7 +568,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.33</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.34</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -11820,7 +11821,8 @@ function collectEntry() {
             buyManualVal: r.buyManualVal || 0,
             free: !!r.free,
             setId: r.setId || "",
-            setPos: r.setPos !== undefined ? r.setPos : -1
+            setPos: r.setPos !== undefined ? r.setPos : -1,
+            prevPrice: r.prevPrice || 0
         };
     }));
     var custName = (getEl("customer-search") && getEl("customer-search").value || "").trim();
@@ -12747,6 +12749,30 @@ function moveRowTo_(tr, dir) {
 
 var _rowMenuTr = null;
 
+function setPrevPrice_(idx, num) {
+    var pel = getEl("price-" + idx), tr = pel ? pel.closest("tr") : null;
+    if (!tr) return;
+    num = parseInt(num) || 0;
+    if (num > 0) {
+        tr.dataset.prevPrice = num;
+        pel.setAttribute("data-prev", num.toLocaleString("ko-KR"));
+    } else {
+        delete tr.dataset.prevPrice;
+        pel.removeAttribute("data-prev");
+    }
+}
+
+function editPrevPrice_(tr) {
+    var idx = tr.dataset.idx, cur = tr.dataset.prevPrice || "";
+    if (tr.dataset.setId && tr.dataset.setPos !== "0") {
+        alert("세트는 대표 줄(맨 윗줄)에 이전 단가를 적어 주세요.\n견적서에는 세트 대표 줄만 나옵니다.");
+        return;
+    }
+    var v = prompt("이전 단가(원)\n견적서 단가 칸에 취소선으로 같이 적힙니다. 비우면 지웁니다.", cur);
+    if (v === null) return;
+    setPrevPrice_(idx, String(v).replace(/[^0-9]/g, ""));
+}
+
 function openRowMoveMenu_(ev, grip) {
     ev.stopPropagation();
     var tr = grip.closest("tr");
@@ -12755,11 +12781,18 @@ function openRowMoveMenu_(ev, grip) {
     if (!m) {
         m = document.createElement("div");
         m.id = "row-move-menu";
-        m.innerHTML = '<div class="rmm-title" id="rmm-title">순서 이동</div>' + '<button data-dir="top">⤒ 맨 위로</button><button data-dir="up">▲ 위로</button>' + '<button data-dir="down">▼ 아래로</button><button data-dir="bottom">⤓ 맨 아래로</button>';
+        m.innerHTML = '<div class="rmm-title" id="rmm-title">순서 이동</div>' + '<button data-dir="top">⤒ 맨 위로</button><button data-dir="up">▲ 위로</button>' + '<button data-dir="down">▼ 아래로</button><button data-dir="bottom">⤓ 맨 아래로</button>' + '<button data-act="prev" style="border-top:1px solid rgba(0,0,0,0.12);">₩ 이전 단가(취소선)…</button>';
         m.addEventListener("mousedown", (function(e) {
             e.stopPropagation();
         }));
         m.addEventListener("click", (function(e) {
+            var pb = e.target.closest('button[data-act="prev"]');
+            if (pb) {
+                var pt = _rowMenuTr;
+                closeRowMoveMenu_();
+                if (pt) editPrevPrice_(pt);
+                return;
+            }
             var b = e.target.closest("button[data-dir]");
             if (!b || b.disabled) return;
             var t = _rowMenuTr;
@@ -13751,6 +13784,7 @@ function buildRows(forPrint) {
             price: price,
             amount: qty * price,
             deduct: false,
+            prevPrice: trEl && parseInt(trEl.dataset.prevPrice) || 0,
             listEur: listEur,
             distEur: distEur,
             discRate: discRate,
@@ -13788,7 +13822,7 @@ function mergeSetRows(rows) {
         return r.setId;
     }))) return rows;
     var out = [];
-    var compNames = {}, compDescs = {}, compImgs = {};
+    var compNames = {}, compDescs = {}, compDescsL = {}, compImgs = {};
     rows.forEach((function(r) {
         if (r.setId && r.setPos > 0 && !r.deduct) {
             if (!compNames[r.setId]) compNames[r.setId] = [];
@@ -13797,6 +13831,11 @@ function mergeSetRows(rows) {
             var nm = (r.name || r.code || "").trim();
             if (nm) compNames[r.setId].push(nm);
             if (r.desc) compDescs[r.setId].push(r.desc);
+            var dL = r.descL && r.descL.length ? r.descL : r.desc;
+            if (dL) {
+                if (!compDescsL[r.setId]) compDescsL[r.setId] = [];
+                compDescsL[r.setId].push(dL);
+            }
             compImgs[r.setId].push({
                 name: r.name,
                 code: r.code,
@@ -13820,16 +13859,17 @@ function mergeSetRows(rows) {
                 nm = r.name;
             }
         }
-        var dsc = r.desc;
+        var dsc = r.desc, dscL = r.desc;
         if (!dsc || !dsc.trim()) {
             dsc = (compDescs[r.setId] || []).join("||");
+            dscL = (compDescsL[r.setId] || []).join("||");
         }
         out.push(Object.assign({}, r, {
             name: nm,
             printName: r.printName || "",
             code: "",
             desc: dsc,
-            descL: dsc,
+            descL: dscL,
             isSet: true,
             setComps: compImgs[r.setId] || []
         }));
@@ -13875,7 +13915,7 @@ function buildQuoteHTML() {
         })).map((s => '<div class="desc-line">- ' + s.trim() + "</div>")).join("") : "";
         const imgId = "img-row-" + idx;
         const imgHTML = '<div id="' + imgId + '" style="width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;"></div>';
-        return '<tr><td class="model-cell" style="vertical-align:middle;text-align:center;">' + (r.printName || r.name || r.code).replace(/\n/g, "<br>") + ml + '</td><td class="img-cell" style="vertical-align:middle;text-align:center;">' + imgHTML + '</td><td class="desc-cell">' + dl + '</td><td class="num-cell">' + (r.unit || "EA") + '</td><td class="num-cell">' + r.qty + '</td><td class="price-cell">' + (r.price > 0 ? r.price.toLocaleString("ko-KR") : "-") + '</td><td class="price-cell">' + (r.amount > 0 ? r.amount.toLocaleString("ko-KR") : "-") + "</td></tr>";
+        return '<tr><td class="model-cell" style="vertical-align:middle;text-align:center;">' + (r.printName || r.name || r.code).replace(/\n/g, "<br>") + ml + '</td><td class="img-cell" style="vertical-align:middle;text-align:center;">' + imgHTML + '</td><td class="desc-cell">' + dl + '</td><td class="num-cell">' + (r.unit || "EA") + '</td><td class="num-cell">' + r.qty + '</td><td class="price-cell">' + (r.prevPrice > 0 && r.price > 0 ? '<div style="text-decoration:line-through;color:#888;font-size:10px;font-weight:400;line-height:1.3;">' + Number(r.prevPrice).toLocaleString("ko-KR") + "</div>" : "") + (r.price > 0 ? r.price.toLocaleString("ko-KR") : "-") + '</td><td class="price-cell">' + (r.amount > 0 ? r.amount.toLocaleString("ko-KR") : "-") + "</td></tr>";
     })).join("");
     const noteHTML = noteText ? noteText.split("\n").map((l => '<div class="remark-item">' + l + "</div>")).join("") : "";
     const valLine = validityBadge ? "<div>※ 본 견적은 " + validityBadge + "까지 유효합니다.</div>" : "<div>※ 본 견적은 발행일로부터 2주간 유효합니다.</div>";
@@ -16476,6 +16516,7 @@ function copyHistoryItem(h) {
                     applySetRowStyle(str, r.setPos === 0 ? 0 : 1);
                 }
             }
+            if (r.prevPrice > 0) setPrevPrice_(idx, r.prevPrice);
             var pkC = (r.name || "").trim().toUpperCase(), okC = (r.code || "").trim().toUpperCase();
             var autoC = getPriceEur(pkC, okC);
             if (r.listEur && (!autoC || Math.abs(r.listEur - autoC.listEur) > .01)) {
@@ -16969,6 +17010,7 @@ function loadHistoryItem(h) {
                     applySetRowStyle(strH, r.setPos === 0 ? 0 : 1);
                 }
             }
+            if (r.prevPrice > 0) setPrevPrice_(idx, r.prevPrice);
         }
     }));
     ensureDeductRow();
