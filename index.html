@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.32 -->
+<!-- 견적기 화면 V6.33 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -567,7 +567,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.32</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.33</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -11427,15 +11427,27 @@ function hsFetchFile_(action, fileName) {
 
 var HS_IMG_EXTS = [ ".png", ".PNG", ".jpg", ".JPG", ".jpeg", ".JPEG" ];
 
-function hsImageNameFix_(action, fileName) {
-    if (action !== "getImageBase64" || !/\.png$/i.test(fileName) || !HS_FILE_STAMPS) return fileName;
-    var m = HS_FILE_STAMPS.image || {};
-    if (m.hasOwnProperty(fileName)) return fileName;
-    var base = fileName.replace(/\.png$/i, "");
-    for (var i = 0; i < HS_IMG_EXTS.length; i++) {
-        if (m.hasOwnProperty(base + HS_IMG_EXTS[i])) return base + HS_IMG_EXTS[i];
-    }
-    return fileName;
+function hsImgKey_(s){ return String(s).replace(/\.(png|jpe?g)$/i, '').toLowerCase().replace(/[\s_\-,.()]/g, ''); }
+var HS_IMG_IDX = null, HS_IMG_IDX_OF = null;
+function hsImgIndex_(){
+  var m = (HS_FILE_STAMPS && HS_FILE_STAMPS.image) || null; if(!m) return null;
+  if(HS_IMG_IDX && HS_IMG_IDX_OF === m) return HS_IMG_IDX;
+  var idx = {};
+  Object.keys(m).forEach(function(f){
+    var base = f.replace(/\.(png|jpe?g)$/i, ''), k = hsImgKey_(base);
+    if(!idx[k]) idx[k] = f;
+    var r = base.match(/^(.*?)(\d+[A-Za-z]*)-(\D*)(\d+[A-Za-z]*)$/);
+    if(r){ [r[1] + r[2], (r[3] || r[1]) + r[4]].forEach(function(x){ var kk = hsImgKey_(x); if(!idx[kk]) idx[kk] = f; }); }
+  });
+  HS_IMG_IDX = idx; HS_IMG_IDX_OF = m; return idx;
+}
+function hsImageNameFix_(action, fileName){
+  if(action !== 'getImageBase64' || !/\.png$/i.test(fileName) || !HS_FILE_STAMPS) return fileName;
+  var m = HS_FILE_STAMPS.image || {}; if(m.hasOwnProperty(fileName)) return fileName;
+  var base = fileName.replace(/\.png$/i, '');
+  for(var i = 0; i < HS_IMG_EXTS.length; i++){ if(m.hasOwnProperty(base + HS_IMG_EXTS[i])) return base + HS_IMG_EXTS[i]; }
+  var idx = hsImgIndex_() || {}, k = hsImgKey_(base);
+  return idx[k] || idx['model' + k] || idx[k.replace(/^model/, '')] || fileName;   // 세트라는 'Model_231' — 품명을 '231'만 적어도
 }
 
 function hsFetchImageAlt_(action, fileName) {
@@ -13985,8 +13997,8 @@ var ACC_IMG_MAP = {
     "Sampling Cell DMT242SC": "DMT242SC",
     "Sampling Cell+Connectors DMT242SC2": "DMT242SC2",
     "Sampling Cell DSC74": "DSC74SP",
-    "Two Pressure Sampling Cell DSC74B": "DSC74BSP",
-    "Two Pressure Sampling Cell with Coil DSC74C": "DSC74CSP",
+    "Two Pressure Sampling Cell DSC74B": "DSC74B",
+    "Two Pressure Sampling Cell with Coil DSC74C": "DSC74C",
     "Mounting Nut, ISO G1/2 in": "MOUNTINGNUTSP",
     "NW40 Flange": "225220SP",
     "Duct installation flange ISO G1/2 Inch": "DM240FASP",
@@ -14017,174 +14029,78 @@ var ACC_IMG_MAP = {
     "Light Carrying Case for HM40S / INDIGO80, Spare Part (230245SP)": "230245SP"
 };
 
-function getImageName(name, code, desc) {
-    var n = (name || "").trim().toUpperCase();
-    var c = (code || "").trim().toUpperCase();
-    var c0 = c[0] || "";
-    if (n === "ACC") {
-        var ad = (desc || "").trim();
-        if (!ad) return null;
-        return ACC_IMG_MAP[ad] || null;
+function getImageName(name, code, desc){
+  var n = (name||'').trim().toUpperCase();
+  var c = (code||'').trim().toUpperCase();
+  var c0 = c[0]||'';
+
+  if(n==='ACC'){
+    var ad=(desc||'').trim();
+    if(!ad) return null;
+    return ACC_IMG_MAP[ad] || null;
+  }
+
+
+  if(n==='DMT143' && /^[LPRT]/.test(c)){ return 'DMT143L'; }
+
+  if(n==='TMPX' || n==='TMP1'){ return 'TMP1'; }
+
+  var TM_OWN = { TMD110:'TMD110', TMI110:'TMI110', TMW110:'TMW110', TMW90:'TMW90', TMD60:'TMD62', TMD62:'TMD62',
+                 TMD82:'TMD82', TMD83:'TMD82', TMW82:'TMW82', TMW83:'TMW82', TMW92:'TMW92', TMW93:'TMW92', TMW95:'TMW92' };
+  if(TM_OWN[n]) return TM_OWN[n];
+  if(/^TM/.test(n) && !/^TMI|^TMPX|^TM10/.test(n)){
+    return getImageName('HM' + n.slice(2), code, desc);
+  }
+
+  if(isCableProduct(n)){
+    var cv = (code||'').trim();
+    var parts = cv.split('|').map(function(s){return s.trim();});
+    var cat = parts[0]||'', lab = parts[1]||'';
+    if(cat.indexOf('서비스')>=0){
+      if(lab.indexOf('M12-M8')>=0) return '262195SP';
+      if(lab.indexOf('M8')>=0)  return 'M8서비스케이블';
+      if(lab.indexOf('M12')>=0) return 'M12서비스케이블';
+      if(lab.indexOf('RJ45')>=0)return 'RJ45_Service_Cable';
+      return null;
     }
-    if (n === "DMT143" && /^[LPRT]/.test(c)) {
-        return "DMT143L";
-    }
-    if (n === "TMPX" || n === "TMP1") {
-        return "TMP1";
-    }
-    if (/^TM/.test(n) && !/^TMI|^TMPX|^TM10/.test(n)) {
-        var hmName = "HM" + n.slice(2);
-        return getImageName(hmName, code, desc);
-    }
-    if (n === "TMI110") {
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = c0 === "4" || c0 === "N";
-        return dp ? "TMI110 with Display" : "TMI110 without Display";
-    }
-    if (isCableProduct(n)) {
-        var cv = (code || "").trim();
-        var parts = cv.split("|").map((function(s) {
-            return s.trim();
-        }));
-        var cat = parts[0] || "", lab = parts[1] || "";
-        if (cat.indexOf("서비스") >= 0) {
-            if (lab.indexOf("M12-M8") >= 0) return "262195SP";
-            if (lab.indexOf("M8") >= 0) return "M8 서비스케이블";
-            if (lab.indexOf("M12") >= 0) return "M12 서비스케이블";
-            if (lab.indexOf("RJ45") >= 0) return "RJ45 서비스케이블";
-            return null;
-        }
-        var isExt = cat.indexOf("연장") >= 0;
-        if (lab.indexOf("M12") >= 0) return isExt ? "M12 연장케이블" : "M12 날선케이블";
-        if (lab.indexOf("M8") >= 0) return "M8 날선케이블";
-        return null;
-    }
-    if (n === "DMPX") {
-        var dm = {
-            5: "DMP5",
-            6: "DMP6",
-            7: "DMP7",
-            8: "DMP8"
-        };
-        return dm[c0] || null;
-    }
-    if (n === "HMPX") {
-        var hm = {
-            3: "HMP3",
-            4: "HMP4",
-            5: "HMP5",
-            7: "HMP7",
-            8: "HMP8",
-            9: "HMP9"
-        };
-        return hm[c0] || null;
-    }
-    if (n === "HMP370EX") {
-        var hp = {
-            1: "HMP371",
-            3: "HMP373",
-            4: "HMP374",
-            5: "HMP375",
-            7: "HMP377",
-            8: "HMP378"
-        };
-        return hp[c0] || null;
-    }
-    if (n === "INDIGO200" || n === "INDIGO201" || n === "INDIGO202") {
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = c0 === "1" || c0 === "2";
-        return dp ? "INDIGO200 with Display" : "INDIGO200 without Display";
-    }
-    if (n === "INDIGO510") {
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = c0 === "A";
-        return dp ? "INDIGO510 with Display" : "INDIGO510 without Display";
-    }
-    if (n === "INDIGO520") {
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = c0 === "A";
-        return dp ? "INDIGO520 with Display" : "INDIGO520 without Display";
-    }
-    if (n === "INDIGO300") {
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = c0 === "A";
-        return dp ? "INDIGO300 with Display" : "INDIGO300 without Display";
-    }
-    if (n === "INDIGO80") return "INDIGO80";
-    if (n === "HMT120") {
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = c[2] === "1";
-        var hasCable = c[1] && c[1] !== "3" && c[1] !== "A";
-        if (hasCable) return dp ? "HMT120_CABLE_with_Display" : "HMT120_CABLE_without_Display";
-        return dp ? "HMT120 with Display" : "HMT120 without Display";
-    }
-    if (n === "HMT130") {
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = c[2] === "1";
-        var hasCable = c[1] && c[1] !== "3" && c[1] !== "A";
-        if (hasCable) return dp ? "HMT130_CABLE_with_Display" : "HMT130_CABLE_without_Display";
-        return dp ? "HMT130 with Display" : "HMT130 without Display";
-    }
-    if (n === "HMT370EX") {
-        if (c0 === "1") return "HMT371EX";
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = c[5] === "B";
-        return dp ? "HMT370EX with Display" : "HMT370EX without Display";
-    }
-    if (n === "HMD82" || n === "HMD83") {
-        return "HMD82,83 without Display";
-    }
-    if (n === "HMD82D" || n === "HMD83D") {
-        return "HMD82,83 with Display";
-    }
-    if (n === "HMW82" || n === "HMW83") {
-        return "HMW82,83";
-    }
-    if (n === "HMS82" || n === "HMS83" || n === "HMS82D" || n === "HMS83D") {
-        return "HMS82,83";
-    }
-    if (n === "HMW87" || n === "HMW88" || n === "HMW89") {
-        return "HMW87,88,89 without Display ";
-    }
-    if (n === "HMW87D" || n === "HMW88D" || n === "HMW89D") {
-        return "HMW87,88,89 with Display ";
-    }
-    if (n === "HMW90") {
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = !(c0 === "2" || c0 === "3");
-        return dp ? "HMW90 with Display" : "HMW90 without Display";
-    }
-    if (n === "HMW92" || n === "HMW93" || n === "HMW95") {
-        return "HMW90 without Display";
-    }
-    if (n === "HMW92D" || n === "HMW93D" || n === "HMW95D") {
-        return "HMW90 with Display";
-    }
-    if (n === "HMW110") {
-        var dp = hasDisplayInDesc(desc);
-        if (dp === null) dp = c0 === "4" || c0 === "N";
-        return dp ? "HMW110 with Display" : "HMW110 without Display";
-    }
-    if (n === "ORIGO10") {
-        var isDuct = c[1] === "D";
-        var dp = hasDisplayInDesc(desc);
-        var isDisp = dp === null ? c[2] === "D" : dp;
-        if (isDuct) return isDisp ? "Origo10 Duct with Display" : "Origo10 Duct without Display";
-        return isDisp ? "Origo10 with Display" : "Origo10 without Display";
-    }
-    if (/^WXT53/.test(n)) {
-        var wx = c0;
-        if (wx === "1") return "WXT531";
-        if (wx === "2" || wx === "3") return "WXT532,533";
-        if (wx === "4" || wx === "5") return "WXT534,535";
-        if (wx === "6") return "WXT536";
-        return "WXT531";
-    }
-    if (/^HM4[1256]/.test(n)) return n;
-    if (n === "GMP343") {
-        return c0 === "B" ? "GMP343 Flow-through" : "GMP343 Duffustion";
-    }
-    return n;
+    var isExt = cat.indexOf('연장')>=0;
+    if(lab.indexOf('M12')>=0) return isExt ? 'M12연장케이블' : 'M12날센케이블';   // 드라이브 파일 이름이 '날센'
+    if(lab.indexOf('M8')>=0)  return 'M8날선케이블';
+    return null;
+  }
+
+  if(n==='DMPX'){ var dm={'1':'DMP1','5':'DMP5','6':'DMP6','7':'DMP7','8':'DMP8'}; return dm[c0]||null; }
+  if(n==='HMPX'){ var hm={'1':'HMP1','3':'HMP3','4':'HMP4','5':'HMP5','7':'HMP7','8':'HMP8','9':'HMP9'}; return hm[c0]||null; }
+  if(n==='MMPX'){ return c0==='8' ? 'MMP8' : null; }
+  if(n==='HMP370EX'){ var hp={'1':'HMP371','3':'HMP373','4':'HMP374','5':'HMP375','7':'HMP377','8':'HMP378','F':'HMP378'}; return hp[c0]||null; }
+  if(n==='HMT310'){ var ht={'1':'HMT311','3':'HMT313','4':'HMT314','5':'HMT315','7':'HMT317','8':'HMT318','F':'HMT31F'}; return ht[c0]||null; }
+  if(n==='HMT370EX'){ return /^[134578]$/.test(c0) ? 'HMT37'+c0+'EX' : 'HMT370EX'; }
+  if(/^WXT53/.test(n)){ return /^[1-6]$/.test(c0) ? 'WXT53'+c0 : (/^WXT53[1-6]$/.test(n) ? n : 'WXT531'); }
+  if(n==='GMP343'){ return (c0==='B')?'GMP343_Flow-through':'GMP343_Diffusion'; }
+  if(n==='HM40'){
+    var o40=((CONFIGURATOR_DB.HM40||{})['0']||{})[c0], m40=o40 && String(o40[2]||'').match(/HM4[1256]/);
+    return m40 ? m40[0] : 'HM41';
+  }
+  if(/^HM4[1256]/.test(n)) return n.slice(0,4);
+
+  if(n==='INDIGO200') return 'INDIGO200';
+  if(n==='INDIGO201') return 'Indigo201';
+  if(n==='INDIGO202') return 'Indigo202';
+  if(n==='INDIGO300') return 'Indigo300';
+  if(n==='INDIGO510') return 'Indigo510';
+  if(n==='INDIGO520') return 'Indigo520';
+  if(n==='INDIGO80')  return 'Indigo80';
+  if(n==='ORIGO10')   return 'Origo10';
+
+  var SAME = { HMD60:'HMD62', HMD65:'HMD62',
+               HMD82:'HMD82', HMD83:'HMD82', HMD82D:'HMD82', HMD83D:'HMD82',
+               HMW82:'HMW82', HMW83:'HMW82',
+               HMS82:'HMS82', HMS83:'HMS82', HMS82D:'HMS82', HMS83D:'HMS82',
+               HMW87:'HMW87-88-89', HMW88:'HMW87-88-89', HMW89:'HMW87-88-89', HMW87D:'HMW87-88-89', HMW88D:'HMW87-88-89', HMW89D:'HMW87-88-89',
+               HMW92:'HMW92', HMW93:'HMW92', HMW95:'HMW92', HMW92D:'HMW92', HMW93D:'HMW92', HMW95D:'HMW92' };
+  if(SAME[n]) return SAME[n];
+
+  return n;
 }
 
 function getDatasheetName(name, code) {
