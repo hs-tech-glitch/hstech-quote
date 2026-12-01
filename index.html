@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.34 -->
+<!-- 견적기 화면 V6.35 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -568,7 +568,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.34</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.35</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -11527,6 +11527,17 @@ function hsLoadFileStamps() {
     })).catch((function() {}));
 }
 
+var _hsStampAt = 0;
+
+window.addEventListener("focus", (function() {
+    var t = Date.now();
+    if (t - _hsStampAt < 18e4) return;
+    _hsStampAt = t;
+    try {
+        hsLoadFileStamps();
+    } catch (e) {}
+}));
+
 var _hsPfQ = [], _hsPfRun = 0;
 
 function hsPrefetch(list) {
@@ -14069,6 +14080,21 @@ var ACC_IMG_MAP = {
     "Light Carrying Case for HM40S / INDIGO80, Spare Part (230245SP)": "230245SP"
 };
 
+function imgPick_(cands){
+  cands = (cands||[]).filter(Boolean); if(!cands.length) return null;
+  var idx = (typeof hsImgIndex_==='function') ? hsImgIndex_() : null;
+  if(idx){ for(var i=0;i<cands.length;i++){ if(idx[hsImgKey_(cands[i])]) return cands[i]; } }
+  return cands[cands.length-1];
+}
+function imgVar_(bases, dp){
+  var cands=[];
+  bases.forEach(function(b){
+    if(dp===true){ cands.push(b+'_with_Display', b+'_display'); }
+    if(dp===false){ cands.push(b+'_without_Display', b+'_no_display'); }
+    cands.push(b);
+  });
+  return imgPick_(cands);
+}
 function getImageName(name, code, desc){
   var n = (name||'').trim().toUpperCase();
   var c = (code||'').trim().toUpperCase();
@@ -14077,34 +14103,33 @@ function getImageName(name, code, desc){
   if(n==='ACC'){
     var ad=(desc||'').trim();
     if(!ad) return null;
+    var idxA=(typeof hsImgIndex_==='function')?hsImgIndex_():null, adF=ad.replace(/\s*\([^()]*\)\s*$/,'');
+    if(ACC_IMG_MAP[ad] && (!idxA || idxA[hsImgKey_(ACC_IMG_MAP[ad])])) return ACC_IMG_MAP[ad];
+    if(idxA && idxA[hsImgKey_(ad)]) return ad;
+    if(idxA && idxA[hsImgKey_(adF)]) return adF;
     return ACC_IMG_MAP[ad] || null;
   }
 
+  var dpD = hasDisplayInDesc(desc);
+  function dp(byCode){ return dpD===null ? byCode : dpD; }
 
-  if(n==='DMT143' && /^[LPRT]/.test(c)){ return 'DMT143L'; }
+  if(n==='DMT143' && /^[LPRT]/.test(c)){ return imgPick_(['DMT143L','DMT143']); }
 
   if(n==='TMPX' || n==='TMP1'){ return 'TMP1'; }
-
-  var TM_OWN = { TMD110:'TMD110', TMI110:'TMI110', TMW110:'TMW110', TMW90:'TMW90', TMD60:'TMD62', TMD62:'TMD62',
-                 TMD82:'TMD82', TMD83:'TMD82', TMW82:'TMW82', TMW83:'TMW82', TMW92:'TMW92', TMW93:'TMW92', TMW95:'TMW92' };
-  if(TM_OWN[n]) return TM_OWN[n];
-  if(/^TM/.test(n) && !/^TMI|^TMPX|^TM10/.test(n)){
-    return getImageName('HM' + n.slice(2), code, desc);
-  }
 
   if(isCableProduct(n)){
     var cv = (code||'').trim();
     var parts = cv.split('|').map(function(s){return s.trim();});
     var cat = parts[0]||'', lab = parts[1]||'';
     if(cat.indexOf('서비스')>=0){
-      if(lab.indexOf('M12-M8')>=0) return '262195SP';
+      if(lab.indexOf('M12-M8')>=0) return imgPick_(['262195SP','M12-M8서비스케이블','M8서비스케이블']);
       if(lab.indexOf('M8')>=0)  return 'M8서비스케이블';
       if(lab.indexOf('M12')>=0) return 'M12서비스케이블';
-      if(lab.indexOf('RJ45')>=0)return 'RJ45_Service_Cable';
+      if(lab.indexOf('RJ45')>=0)return imgPick_(['RJ45_Service_Cable','RJ45서비스케이블']);
       return null;
     }
     var isExt = cat.indexOf('연장')>=0;
-    if(lab.indexOf('M12')>=0) return isExt ? 'M12연장케이블' : 'M12날센케이블';   // 드라이브 파일 이름이 '날센'
+    if(lab.indexOf('M12')>=0) return isExt ? 'M12연장케이블' : imgPick_(['M12날선케이블','M12날센케이블']);   // 드라이브 파일 이름이 '날센'으로 올라가 있음
     if(lab.indexOf('M8')>=0)  return 'M8날선케이블';
     return null;
   }
@@ -14114,7 +14139,11 @@ function getImageName(name, code, desc){
   if(n==='MMPX'){ return c0==='8' ? 'MMP8' : null; }
   if(n==='HMP370EX'){ var hp={'1':'HMP371','3':'HMP373','4':'HMP374','5':'HMP375','7':'HMP377','8':'HMP378','F':'HMP378'}; return hp[c0]||null; }
   if(n==='HMT310'){ var ht={'1':'HMT311','3':'HMT313','4':'HMT314','5':'HMT315','7':'HMT317','8':'HMT318','F':'HMT31F'}; return ht[c0]||null; }
-  if(n==='HMT370EX'){ return /^[134578]$/.test(c0) ? 'HMT37'+c0+'EX' : 'HMT370EX'; }
+  if(n==='HMT370EX'){
+    if(c0==='1') return imgPick_(['HMT371EX','HMT370EX']);
+    var d37=dp(c[5]==='B');
+    return imgPick_([d37?'HMT370EX_with_Display':'HMT370EX_without_Display', /^[34578]$/.test(c0)?'HMT37'+c0+'EX':'', 'HMT370EX']);
+  }
   if(/^WXT53/.test(n)){ return /^[1-6]$/.test(c0) ? 'WXT53'+c0 : (/^WXT53[1-6]$/.test(n) ? n : 'WXT531'); }
   if(n==='GMP343'){ return (c0==='B')?'GMP343_Flow-through':'GMP343_Diffusion'; }
   if(n==='HM40'){
@@ -14123,22 +14152,29 @@ function getImageName(name, code, desc){
   }
   if(/^HM4[1256]/.test(n)) return n.slice(0,4);
 
-  if(n==='INDIGO200') return 'INDIGO200';
-  if(n==='INDIGO201') return 'Indigo201';
-  if(n==='INDIGO202') return 'Indigo202';
-  if(n==='INDIGO300') return 'Indigo300';
-  if(n==='INDIGO510') return 'Indigo510';
-  if(n==='INDIGO520') return 'Indigo520';
-  if(n==='INDIGO80')  return 'Indigo80';
-  if(n==='ORIGO10')   return 'Origo10';
+  if(n==='ORIGO10'){
+    var isDuct = c[1]==='D', od = dp(c[2]==='D');
+    return imgVar_((isDuct ? ['Origo10_Duct'] : []).concat(['Origo10']), od);
+  }
 
-  var SAME = { HMD60:'HMD62', HMD65:'HMD62',
-               HMD82:'HMD82', HMD83:'HMD82', HMD82D:'HMD82', HMD83D:'HMD82',
-               HMW82:'HMW82', HMW83:'HMW82',
-               HMS82:'HMS82', HMS83:'HMS82', HMS82D:'HMS82', HMS83D:'HMS82',
-               HMW87:'HMW87-88-89', HMW88:'HMW87-88-89', HMW89:'HMW87-88-89', HMW87D:'HMW87-88-89', HMW88D:'HMW87-88-89', HMW89D:'HMW87-88-89',
-               HMW92:'HMW92', HMW93:'HMW92', HMW95:'HMW92', HMW92D:'HMW92', HMW93D:'HMW92', HMW95D:'HMW92' };
-  if(SAME[n]) return SAME[n];
+  if(n==='INDIGO200'||n==='INDIGO201'||n==='INDIGO202') return imgVar_(n==='INDIGO200' ? ['INDIGO200','INDIGO201'] : [n,'INDIGO200'], dp(c0==='1'||c0==='2'));
+  if(n==='INDIGO510'||n==='INDIGO520'||n==='INDIGO300') return imgVar_([n], dp(c0==='A'));
+  if(n==='INDIGO80') return 'Indigo80';
+  if(n==='HMT120'||n==='HMT130'||n==='TMT120'||n==='TMT130') return imgVar_(/^T/.test(n) ? [n,'H'+n.slice(1)] : [n], dp(c[2]==='1'));
+  if(n==='HMW90'||n==='TMW90') return imgVar_(n==='TMW90' ? ['TMW90','HMW90'] : ['HMW90'], dp(!(c0==='2'||c0==='3')));
+  if(/^(HMW|TMW)9[235]D?$/.test(n)){ var b9=n.slice(0,3)+'92'; return imgVar_(/^T/.test(n) ? [b9,'TMW90','HMW92','HMW90'] : [b9,'HMW90'], /D$/.test(n)); }
+  if(n==='HMW110'||n==='TMW110'||n==='TMI110'||n==='TMD110'||n==='HMD110'){
+    var d110 = (n==='HMD110'||n==='TMD110') ? (dpD===null ? null : dpD) : dp(c0==='4'||c0==='N');
+    return imgVar_(/^T/.test(n) && n!=='TMI110' ? [n,'HM'+n.slice(2)] : [n], d110);
+  }
+  if(/^(HMD|TMD)8[23]D?$/.test(n)){ var b8=n.slice(0,3)+'82'; return imgVar_(/^T/.test(n) ? [b8,'HMD82'] : [b8], /D$/.test(n)); }
+  if(/^HMW8[789]D?$/.test(n)) return imgVar_(['HMW87-88-89', n.replace(/D$/,''), 'HMW88'], /D$/.test(n));
+  if(/^(HMW|TMW)8[23]$/.test(n)) return imgPick_(/^T/.test(n) ? ['TMW82','HMW82'] : ['HMW82']);
+  if(/^HMS8[23]D?$/.test(n)) return imgVar_(['HMS82'], /D$/.test(n));
+  if(n==='HMD60'||n==='HMD65'||n==='HMD62') return 'HMD62';
+  if(n==='TMD60'||n==='TMD62') return imgPick_(['TMD62','HMD62']);
+
+  if(/^TM/.test(n) && !/^TMI|^TMPX|^TM10/.test(n)) return imgPick_([n, 'HM'+n.slice(2)]);
 
   return n;
 }
