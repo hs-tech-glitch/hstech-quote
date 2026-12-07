@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.39 -->
+<!-- 견적기 화면 V6.40 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -572,7 +572,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.39</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.40</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -9610,17 +9610,38 @@ function setQuoteDate(v) {
         if (nv === ymdStr_(new Date)) nv = "";
     }
     if (nv === quoteDateSet) return;
+    var fixedNum = typeof editingDocNum !== "undefined" && editingDocNum || typeof publishedDocNum !== "undefined" && publishedDocNum;
+    if (fixedNum) {
+        if (!confirm("날짜를 바꾸면 새 문서번호로 추가발행합니다.\n\n· 원래 견적 " + fixedNum + " 은 이력에 그대로 남아요\n· 지금 내용이 " + (nv || ymdStr_(new Date)) + " 날짜의 새 견적이 돼요 (저장·발행은 따로 눌러야 해요)\n\n계속할까요?")) return;
+        publishedDocNum = null;
+        editingDocNum = null;
+        editingWon = null;
+        if (typeof refreshPublishBtn === "function") refreshPublishBtn();
+    }
     quoteDateSet = nv;
     updateDate();
     updateValidityDate();
-    var fixedNum = typeof editingDocNum !== "undefined" && editingDocNum || typeof publishedDocNum !== "undefined" && publishedDocNum;
-    if (!fixedNum) updateDocNum();
-    if (typeof showToast === "function") showToast((nv ? "견적 날짜 " + nv : "견적 날짜 오늘로") + (fixedNum ? " · 문서번호는 그대로" : " · 문서번호도 그 날짜로"), 2400);
+    updateDocNum();
+    if (typeof showToast === "function") showToast((fixedNum ? "추가발행 · " : "") + (nv ? "견적 날짜 " + nv : "견적 날짜 오늘로") + " · 새 문서번호", 2400);
 }
 
 function resetQuoteDate_() {
     if (!quoteDateSet) return;
     quoteDateSet = "";
+    updateDate();
+    updateValidityDate();
+}
+
+function docNumDate_(dn) {
+    var m = /HSTECH-(\d{2})(\d{2})(\d{2})/.exec(String(dn || ""));
+    if (!m) return "";
+    var d = new Date(2e3 + +m[1], +m[2] - 1, +m[3]);
+    return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? ymdStr_(d) : "";
+}
+
+function setQuoteDateFromDoc_(dn) {
+    var v = docNumDate_(dn);
+    quoteDateSet = v && v !== ymdStr_(new Date) ? v : "";
     updateDate();
     updateValidityDate();
 }
@@ -16967,7 +16988,7 @@ function loadHistoryItem(h) {
         status: h.status || ""
     };
     if (getEl("doc-num-badge")) getEl("doc-num-badge").textContent = h.docNum;
-    resetQuoteDate_();
+    setQuoteDateFromDoc_(h.docNum);
     if (getEl("recipient")) getEl("recipient").value = h.customerName || "";
     if (getEl("customer-search")) getEl("customer-search").value = h.customerName || "";
     var _ctName = h.contactName || "";
