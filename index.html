@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.38 -->
+<!-- 견적기 화면 V6.39 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -265,6 +265,10 @@
     border: 1px solid rgba(20,184,166,0.3);
   }
   .doc-date { font-size: 13px; color: #111; font-weight: 600; }
+  #doc-date { cursor: pointer; border-radius: 4px; }
+  #doc-date:hover { text-decoration: underline dotted; }
+  #doc-date::after { content: ' ✎'; font-size: 10px; opacity: 0.55; }
+  #doc-date.changed { color: #c2410c !important; font-weight: 700; }
 
   /* 환율 경고 */
   .rate-warning {
@@ -568,7 +572,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.38</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.39</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -722,9 +726,10 @@ setTimeout((() => closeCustomerDropdown()), 200)'>
         <button id="order-queue-btn" onclick="toggleOrderSidebar()" title="금주 발주목록" style="flex-shrink:0;padding:10px 14px;background:#fff7ed;border:2px solid #fed7aa;border-radius:10px;font-size:16px;cursor:pointer;transition:all 0.2s;">📦</button>
         <button id="price-lookup-btn" onclick="togglePriceLookup()" title="제품 단가조회 (과거 견적가)" style="flex-shrink:0;padding:10px 14px;background:#eef2ff;border:2px solid #c7d2fe;border-radius:10px;font-size:16px;cursor:pointer;transition:all 0.2s;">🔍</button>
       </div>
-      <div id="doc-num-wrap" style="margin-left:16px;flex-shrink:0;text-align:right;">
+      <div id="doc-num-wrap" style="margin-left:16px;flex-shrink:0;text-align:right;position:relative;">
         <div class="doc-num-badge" id="doc-num-badge" style="font-size:15px;font-weight:700;color:#ffffff;letter-spacing:0.02em;">HSTECH-2605190001</div>
-        <div class="doc-date" id="doc-date" style="font-size:12px;color:#111111;margin-top:2px;"></div>
+        <div class="doc-date" id="doc-date" onclick="pickQuoteDate()" title="눌러서 견적 날짜 바꾸기" style="font-size:12px;color:#111111;margin-top:2px;"></div>
+        <input type="date" id="doc-date-input" onchange="setQuoteDate(this.value)" tabindex="-1" aria-hidden="true" style="position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;margin:0;">
       </div>
     </div>
 
@@ -9556,15 +9561,72 @@ function updateRateWarning() {
     }
 }
 
+var quoteDateSet = "";
+
+function ymdStr_(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function quoteDateObj() {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(quoteDateSet || "");
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date;
+}
+
 function updateDate() {
-    const now = new Date;
+    const now = quoteDateObj();
     const y = now.getFullYear(), m = String(now.getMonth() + 1).padStart(2, "0"), d = String(now.getDate()).padStart(2, "0");
     const el = getEl("doc-date");
-    if (el) el.textContent = y + "년 " + m + "월 " + d + "일";
+    if (!el) return;
+    el.textContent = y + "년 " + m + "월 " + d + "일";
+    el.classList.toggle("changed", !!quoteDateSet);
+    el.title = quoteDateSet ? "바꾼 견적 날짜(오늘 아님) — 눌러서 다시 바꾸기 · 오늘을 고르면 되돌아감" : "눌러서 견적 날짜 바꾸기";
+}
+
+function pickQuoteDate() {
+    var inp = getEl("doc-date-input");
+    if (inp && typeof inp.showPicker === "function") {
+        inp.value = ymdStr_(quoteDateObj());
+        try {
+            inp.showPicker();
+            return;
+        } catch (e) {}
+    }
+    var v = prompt("견적 날짜를 적어 주세요 (예: " + ymdStr_(new Date) + ")\n비우면 오늘 날짜", ymdStr_(quoteDateObj()));
+    if (v === null) return;
+    setQuoteDate(v);
+}
+
+function setQuoteDate(v) {
+    v = String(v || "").trim().replace(/[.\/\s]+/g, "-").replace(/-+$/, "");
+    var nv = "";
+    if (v) {
+        var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
+        var d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+        if (!d || d.getMonth() !== +m[2] - 1 || d.getDate() !== +m[3]) {
+            alert("날짜 모양이 맞지 않습니다. 예: " + ymdStr_(new Date));
+            return;
+        }
+        nv = ymdStr_(d);
+        if (nv === ymdStr_(new Date)) nv = "";
+    }
+    if (nv === quoteDateSet) return;
+    quoteDateSet = nv;
+    updateDate();
+    updateValidityDate();
+    var fixedNum = typeof editingDocNum !== "undefined" && editingDocNum || typeof publishedDocNum !== "undefined" && publishedDocNum;
+    if (!fixedNum) updateDocNum();
+    if (typeof showToast === "function") showToast((nv ? "견적 날짜 " + nv : "견적 날짜 오늘로") + (fixedNum ? " · 문서번호는 그대로" : " · 문서번호도 그 날짜로"), 2400);
+}
+
+function resetQuoteDate_() {
+    if (!quoteDateSet) return;
+    quoteDateSet = "";
+    updateDate();
+    updateValidityDate();
 }
 
 function getDateKey() {
-    const d = new Date;
+    const d = quoteDateObj();
     const yy = String(d.getFullYear()).slice(2), mm = String(d.getMonth() + 1).padStart(2, "0"), dd = String(d.getDate()).padStart(2, "0");
     return yy + mm + dd;
 }
@@ -9628,7 +9690,7 @@ function updateValidityDate() {
     const sel = getEl("validity-select"), badge = getEl("validity-badge");
     if (!sel || !badge) return;
     const days = parseInt(sel.value) || 14;
-    const d = new Date;
+    const d = quoteDateObj();
     d.setDate(d.getDate() + days);
     const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
     badge.textContent = y + "년 " + m + "월 " + day + "일까지";
@@ -11809,7 +11871,7 @@ function collectEntry() {
         return r.name || r.code;
     })).filter(Boolean).join(", ");
     if (rows.length > 5) summary += " 외 " + (rows.length - 5) + "건";
-    var now = new Date;
+    var now = quoteDateObj();
     var dateStr = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
     var enrichedRows = rows.map((function(r) {
         return {
@@ -12080,6 +12142,7 @@ function beginNewQuoteNumber() {
     publishedDocNum = null;
     editingDocNum = null;
     editingWon = null;
+    resetQuoteDate_();
     updateDocNum();
     refreshPublishBtn();
 }
@@ -16904,6 +16967,7 @@ function loadHistoryItem(h) {
         status: h.status || ""
     };
     if (getEl("doc-num-badge")) getEl("doc-num-badge").textContent = h.docNum;
+    resetQuoteDate_();
     if (getEl("recipient")) getEl("recipient").value = h.customerName || "";
     if (getEl("customer-search")) getEl("customer-search").value = h.customerName || "";
     var _ctName = h.contactName || "";
