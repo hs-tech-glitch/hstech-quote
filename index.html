@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.40 -->
+<!-- 견적기 화면 V6.41 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -322,6 +322,11 @@
   .amount-cell { text-align: right; font-weight: 700; font-size: 12px; color: #111; padding-right: 8px !important; }
   .margin-pos { color: #059669; font-weight: 700; }
   .margin-neg { color: #dc2626; font-weight: 700; }
+  tr.low-margin > td { background: #fff1f2 !important; }
+  .lowm-mark { color: #dc2626; font-weight: 700; margin-left: 4px; cursor: help; }
+  .lowm-banner { margin-top: 8px; padding: 8px 12px; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; border-radius: 6px; font-size: 12px; line-height: 1.5; }
+  .lowm-banner b { color: #b91c1c; }
+  @media print { .lowm-banner, .lowm-mark { display: none !important; } }
   .del-btn { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 4px; font-weight: 700; }
   .del-btn:hover { color: #dc2626; background: #fef2f2; }
   /* V6.17: 품목 순서 바꾸기 */
@@ -572,7 +577,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.40</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.41</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -967,6 +972,7 @@ getEl("pl-summary").innerHTML = ""' style="padding:8px 12px;background:#f1f5f9;c
     </div>
 
     
+    <div id="lowm-banner" class="lowm-banner" style="display:none;"></div>
     <div class="totals-box">
       <div class="total-row"><span class="t-label">소계 (부가세 별도)</span><span class="t-value" id="subtotal">-</span></div>
       <div class="total-row"><span class="t-label">부가세 (10%)</span><span class="t-value" id="vat">-</span></div>
@@ -12093,6 +12099,7 @@ function keepWonStatus(docNum) {
 function publishQuote() {
     if (!checkCodeBuilderVerified()) return;
     recalcAllRows();
+    if (!lowMarginConfirm_()) return;
     if (currentCustomerKey) markCustomerUsed(currentCustomerKey);
     autoSaveCustomerFromForm();
     var entry = collectEntry();
@@ -12109,19 +12116,20 @@ function publishQuote() {
     publishedDocNum = entry.docNum;
     if (editingDocNum) editingDocNum = null;
     refreshPublishBtn();
-    saveToSheets(entry, (function(ok, err) {
+    saveToSheets(entry, function(ok, err) {
         if (ok) {
             loadHistoryFromSheets();
         } else {
             console.warn("견적 발행 Sheets 저장 실패:", err);
             alert("⚠️ 인쇄는 됐지만 견적 저장에 실패했습니다.\n(" + (err && err.message ? err.message : err || "연결 오류") + ")\n\n잠시 후 🖨 다시 인쇄를 누르면 같은 번호로 다시 저장됩니다.");
         }
-    }));
+    });
 }
 
 function reprintQuote() {
     if (!checkCodeBuilderVerified()) return;
     recalcAllRows();
+    if (!lowMarginConfirm_()) return;
     autoSaveCustomerFromForm();
     var entry = collectEntry();
     entry.status = keepWonStatus(entry.docNum) || "발행완료";
@@ -12131,14 +12139,14 @@ function reprintQuote() {
         save: true
     });
     if (!entry.docNum) return;
-    saveToSheets(entry, (function(ok, err) {
+    saveToSheets(entry, function(ok, err) {
         if (ok) {
             loadHistoryFromSheets();
         } else {
             console.warn("다시 인쇄 Sheets 저장 실패:", err);
             alert("⚠️ 인쇄는 됐지만 수정 내용 저장에 실패했습니다.\n(" + (err && err.message ? err.message : err || "연결 오류") + ")\n\n잠시 후 🖨 다시 인쇄를 한 번 더 눌러주세요.");
         }
-    }));
+    });
 }
 
 function refreshPublishBtn() {
@@ -13222,6 +13230,7 @@ function calcSetRepRow(idx, setId) {
     var saleTotal = qty * finalPrice, buyTotal = qty * buyPrice;
     if (getEl("sale-total-" + idx)) getEl("sale-total-" + idx).textContent = finalPrice ? saleTotal.toLocaleString("ko-KR") + "원" : "-";
     if (getEl("buy-total-" + idx)) getEl("buy-total-" + idx).textContent = buyPrice ? buyTotal.toLocaleString("ko-KR") + "원" : "-";
+    lowMarginMark_(idx, finalPrice, buyPrice, 0, 0);
     var mel = getEl("margin-" + idx);
     if (mel) {
         if (buyPrice > 0 && finalPrice > 0) {
@@ -13744,6 +13753,7 @@ function calcRow(idx) {
     if (getEl("buy-price-" + idx) && !bpManual) getEl("buy-price-" + idx).textContent = buyPrice > 0 ? buyPrice.toLocaleString("ko-KR") + "원" : "-";
     if (getEl("buy-price-" + idx) && bpManual) getEl("buy-price-" + idx).textContent = buyPrice.toLocaleString("ko-KR") + "원";
     if (getEl("buy-total-" + idx)) getEl("buy-total-" + idx).textContent = qty && buyPrice ? buyTotal.toLocaleString("ko-KR") + "원" : "-";
+    lowMarginMark_(idx, qty > 0 ? finalPrice : 0, buyPrice, tList, tDist);
     if (mel) {
         if (buyPrice > 0 && finalPrice > 0 && qty > 0) {
             const mg = saleTotal - buyTotal;
@@ -13756,7 +13766,7 @@ function calcRow(idx) {
 
 function calcTotals() {
     let sub = 0, buySum = 0, totalMargin = 0, hasMargin = false;
-    document.querySelectorAll("#items-body tr").forEach((tr => {
+    document.querySelectorAll("#items-body tr").forEach(tr => {
         const i = tr.dataset.idx;
         if (tr.dataset.deduct === "1") {
             const dQty = parseFloat(getEl("qty-" + i)?.value) || 1;
@@ -13780,7 +13790,7 @@ function calcTotals() {
             totalMargin += saleTotal - buyTotal;
             hasMargin = true;
         }
-    }));
+    });
     const vat = Math.round(sub * .1);
     getEl("subtotal").textContent = sub ? sub.toLocaleString("ko-KR") + "원" : "-";
     getEl("vat").textContent = sub ? vat.toLocaleString("ko-KR") + "원" : "-";
@@ -13789,10 +13799,87 @@ function calcTotals() {
     if (mel && mrel) {
         if (hasMargin && showM) {
             const pct = sub > 0 ? (totalMargin / sub * 100).toFixed(1) : 0;
-            mel.innerHTML = '<span class="' + (totalMargin >= 0 ? "margin-pos" : "margin-neg") + '" style="font-size:15px;">' + Math.round(totalMargin).toLocaleString("ko-KR") + '원 <span style="font-size:12px;font-weight:400;">(' + pct + "%)</span></span>";
+            mel.innerHTML = '<span class="' + (totalMargin >= 0 && !(sub > 0 && totalMargin / sub * 100 < LOW_MARGIN_PCT) ? "margin-pos" : "margin-neg") + '" style="font-size:15px;">' + Math.round(totalMargin).toLocaleString("ko-KR") + '원 <span style="font-size:12px;font-weight:400;">(' + pct + "%)</span></span>";
             mrel.style.display = "flex";
         } else mrel.style.display = "none";
     }
+    lowMarginBanner_();
+}
+
+
+var LOW_MARGIN_PCT = 20;
+
+var lowmOkSig = "";
+
+function lowMarginMark_(idx, sale, buy, listEur, distEur) {
+    var nm = getEl("name-" + idx), tr = nm ? nm.closest("tr") : null;
+    if (!tr) return;
+    var st = getEl("sale-total-" + idx);
+    var oldMark = st ? st.querySelector(".lowm-mark") : null;
+    if (oldMark) oldMark.remove();
+    var isComp = !!(tr.dataset.setId && tr.dataset.setPos && tr.dataset.setPos !== "0");
+    var pct = !isComp && sale > 0 && buy > 0 ? (sale - buy) / sale * 100 : null;
+    var low = pct !== null && pct < LOW_MARGIN_PCT;
+    tr.classList.toggle("low-margin", low);
+    if (!low) {
+        delete tr.dataset.lowm;
+        delete tr.dataset.lowmDisc;
+        return;
+    }
+    var disc = listEur > 0 && distEur > 0 ? Math.round((1 - distEur / listEur) * 100) : null;
+    tr.dataset.lowm = pct.toFixed(1);
+    if (disc !== null) tr.dataset.lowmDisc = String(disc); else delete tr.dataset.lowmDisc;
+    if (st) {
+        var mk = document.createElement("span");
+        mk.className = "lowm-mark";
+        mk.textContent = "⚠";
+        mk.title = "마진 " + pct.toFixed(1) + "% (기준 " + LOW_MARGIN_PCT + "% 미만)\n판매단가 " + Math.round(sale).toLocaleString("ko-KR") + "원 · 구매단가 " + Math.round(buy).toLocaleString("ko-KR") + "원" + (disc !== null ? "\n디스트 할인 " + disc + "% (List €" + listEur.toFixed(2) + " → Dist €" + distEur.toFixed(2) + ")" : "");
+        st.appendChild(mk);
+    }
+}
+
+function lowMarginList_() {
+    var out = [];
+    document.querySelectorAll("#items-body tr.low-margin").forEach(function(tr) {
+        var i = tr.dataset.idx;
+        var nm = ((getEl("name-" + i) || {}).value || "").trim(), cd = ((getEl("code-" + i) || {}).value || "").trim();
+        out.push({
+            name: nm || "(품명 없음)",
+            code: cd,
+            pct: tr.dataset.lowm,
+            disc: tr.dataset.lowmDisc
+        });
+    });
+    return out;
+}
+
+function lowMarginText_(x) {
+    return x.name + (x.code ? " " + x.code : "") + "  마진 " + x.pct + "%" + (x.disc ? " (디스트 할인 " + x.disc + "%)" : "");
+}
+
+function lowMarginBanner_() {
+    var el = getEl("lowm-banner");
+    if (!el) return;
+    var L = lowMarginList_();
+    if (!L.length) {
+        el.style.display = "none";
+        el.innerHTML = "";
+        return;
+    }
+    el.innerHTML = "⚠ <b>마진 " + LOW_MARGIN_PCT + "% 미만 " + L.length + "개</b> — " + L.map(function(x) {
+        return escapeHtml(x.name) + " <b>" + escapeHtml(x.pct) + "%</b>" + (x.disc ? " (디스트 할인 " + escapeHtml(x.disc) + "%)" : "");
+    }).join(" · ") + '<br><span style="color:#7f1d1d;">특별할인 공문·디스트 할인율과 판매단가를 확인하세요.</span>';
+    el.style.display = "block";
+}
+
+function lowMarginConfirm_() {
+    var L = lowMarginList_();
+    if (!L.length) return true;
+    var sig = L.map(lowMarginText_).join("|");
+    if (sig === lowmOkSig) return true;
+    var ok = confirm("⚠ 마진 " + LOW_MARGIN_PCT + "% 미만 품목이 있습니다.\n\n· " + L.map(lowMarginText_).join("\n· ") + "\n\n디스트 할인율과 판매단가를 확인하셨나요?\n[확인] 이대로 진행 / [취소] 돌아가서 고치기");
+    if (ok) lowmOkSig = sig;
+    return ok;
 }
 
 function toggleMarginCol() {
