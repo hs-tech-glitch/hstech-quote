@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.42 -->
+<!-- 견적기 화면 V6.43 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -577,7 +577,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.42</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.43</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -14356,7 +14356,7 @@ function getImageName(name, code, desc){
     var o40=((CONFIGURATOR_DB.HM40||{})['0']||{})[c0], m40=o40 && String(o40[2]||'').match(/HM4[1256]/);
     return m40 ? m40[0] : 'HM41';
   }
-  if(/^HM4[1256]/.test(n)) return n.slice(0,4);
+  if(/^HM4[1256](?!\d)/.test(n)) return n.slice(0,4);
 
   if(n==='ORIGO10'){
     var isDuct = c[1]==='D', od = dp(c[2]==='D');
@@ -14417,7 +14417,7 @@ function getDatasheetName(name, code) {
     if (n.indexOf("HMT370EX") === 0) {
         return "HMT370EX";
     }
-    if (/^HM4[0-6]/.test(n)) {
+    if (/^HM4[0-6](?!\d)/.test(n)) {
         return "HM40";
     }
     if (/^HMW9[02345]/.test(n)) {
