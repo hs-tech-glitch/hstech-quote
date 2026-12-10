@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.43 -->
+<!-- 견적기 화면 V6.44 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -577,7 +577,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.43</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.44</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -14432,12 +14432,21 @@ function getDatasheetName(name, code) {
     return n;
 }
 
+function isAccessoryCode_(nm) {
+    var n = String(nm || "").trim().toUpperCase().replace(/\s+/g, "");
+    if (!n) return false;
+    if (/SP$/.test(n) || /^(DRW|CBL|ASM|DOC)\d/.test(n) || /^HM\d{4}/.test(n) || /^M2\d{5}/.test(n)) return true;
+    if (currentBrand === "VAISALA" && /^\d/.test(n)) return true;
+    return false;
+}
+
 function getDatasheetNames(rows) {
     var seen = {}, names = [];
     function addOne(nm, cd) {
         if (!nm) return;
         if (isCableProduct(nm)) return;
         if (nm.trim().toUpperCase() === "ACC") return;
+        if (isAccessoryCode_(nm)) return;
         var dsName = getDatasheetName(nm, cd);
         if (dsName && !seen[dsName]) {
             seen[dsName] = true;
@@ -14793,7 +14802,7 @@ function printQuote(opt) {
     if (dsNames.length) {
         var pairsJSON = JSON.stringify(attachPairs);
         var gasJSON = JSON.stringify(SHEETS_URL);
-        var sc = "var GAS=" + gasJSON + ";var pairs=" + pairsJSON + ";var TK=" + JSON.stringify(GAS_TOKEN) + ";" + "function hsGet(a,f){try{if(window.opener&&window.opener.hsGetFile)return window.opener.hsGetFile(a,f);}catch(e){}" + 'return fetch(GAS,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:a,fileName:f,token:TK})}).then(function(r){return r.json();});}' + "var totalPdfs=pairs.length, donePdfs=0;" + "function checkAllDone(){" + "donePdfs++;" + "if(donePdfs>=totalPdfs){" + 'var btn=document.getElementById("print-btn");' + 'if(btn){btn.disabled=false;btn.style.background="#1a3a5c";btn.style.cursor="pointer";btn.textContent="인쇄 / PDF 저장";}' + "}" + "}" + "function renderPdfToImages(base64, wrapEl){" + "var pdfData = atob(base64);" + "var data = new Uint8Array(pdfData.length);" + "for(var i=0;i<pdfData.length;i++) data[i]=pdfData.charCodeAt(i);" + "pdfjsLib.getDocument({data:data}).promise.then(function(pdf){" + "var total = pdf.numPages;" + "var rendered = 0;" + "var renderPage = function(num){" + "pdf.getPage(num).then(function(page){" + "var viewport = page.getViewport({scale:2.0});" + 'var canvas = document.createElement("canvas");' + "canvas.width = viewport.width;" + "canvas.height = viewport.height;" + 'canvas.style.cssText = "width:100%;display:block;margin:0;padding:0;page-break-inside:avoid;";' + "wrapEl.appendChild(canvas);" + 'page.render({canvasContext:canvas.getContext("2d"),viewport:viewport}).promise.then(function(){' + "rendered++;" + "if(num < total){ renderPage(num+1); } else { checkAllDone(); }" + "});" + "});" + "};" + "renderPage(1);" + "});" + "}" + "pairs.forEach(function(p){" + 'var act=p.action||"getPdfBase64";' + "(hsGet(act,p.file))" + ".then(function(d){" + "var el=document.getElementById(p.wrapId);if(!el)return;" + 'if(d.result==="success"&&d.base64){' + 'el.innerHTML="";' + "renderPdfToImages(d.base64, el);" + '}else{el.textContent=(act==="getOrderFormBase64"?"오더폼 없음: ":"데이터시트 없음: ")+p.file;checkAllDone();}' + "})" + '.catch(function(){var el=document.getElementById(p.wrapId);if(el)el.textContent="오류";checkAllDone();});' + "});";
+        var sc = "var GAS=" + gasJSON + ";var pairs=" + pairsJSON + ";var TK=" + JSON.stringify(GAS_TOKEN) + ";" + "function hsGet(a,f){try{if(window.opener&&window.opener.hsGetFile)return window.opener.hsGetFile(a,f);}catch(e){}" + 'return fetch(GAS,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:a,fileName:f,token:TK})}).then(function(r){return r.json();});}' + "var totalPdfs=pairs.length, donePdfs=0;" + "function checkAllDone(){" + "donePdfs++;" + "if(donePdfs>=totalPdfs){" + 'var btn=document.getElementById("print-btn");' + 'if(btn){btn.disabled=false;btn.style.background="#1a3a5c";btn.style.cursor="pointer";btn.textContent="인쇄 / PDF 저장";}' + "}" + "}" + "function renderPdfToImages(base64, wrapEl){" + "var pdfData = atob(base64);" + "var data = new Uint8Array(pdfData.length);" + "for(var i=0;i<pdfData.length;i++) data[i]=pdfData.charCodeAt(i);" + "pdfjsLib.getDocument({data:data}).promise.then(function(pdf){" + "var total = pdf.numPages;" + "var rendered = 0;" + "var renderPage = function(num){" + "pdf.getPage(num).then(function(page){" + "var viewport = page.getViewport({scale:2.0});" + 'var canvas = document.createElement("canvas");' + "canvas.width = viewport.width;" + "canvas.height = viewport.height;" + 'canvas.style.cssText = "width:100%;display:block;margin:0;padding:0;page-break-inside:avoid;";' + "wrapEl.appendChild(canvas);" + 'page.render({canvasContext:canvas.getContext("2d"),viewport:viewport}).promise.then(function(){' + "rendered++;" + "if(num < total){ renderPage(num+1); } else { checkAllDone(); }" + "});" + "});" + "};" + "renderPage(1);" + "});" + "}" + "pairs.forEach(function(p){" + 'var act=p.action||"getPdfBase64";' + "(hsGet(act,p.file))" + ".then(function(d){" + "var el=document.getElementById(p.wrapId);if(!el)return;" + 'if(d.result==="success"&&d.base64){' + 'el.innerHTML="";' + "renderPdfToImages(d.base64, el);" + '}else{var pg=el.parentNode;if(pg&&pg.parentNode)pg.parentNode.removeChild(pg);if(window.console)console.log((act==="getOrderFormBase64"?"오더폼 없음: ":"데이터시트 없음: ")+p.file);checkAllDone();}' + "})" + '.catch(function(){var el=document.getElementById(p.wrapId);if(el)el.textContent="오류";checkAllDone();});' + "});";
         w.document.write("<" + 'script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"><' + "/script>");
         w.document.write("<" + 'script>pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";<' + "/script>");
         w.document.write(scOpen + sc + scClose);
