@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.45 -->
+<!-- 견적기 화면 V6.46 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -577,7 +577,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.45</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.46</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -14309,10 +14309,12 @@ function getImageName(name, code, desc){
     var ad=(desc||'').trim();
     if(!ad) return null;
     var idxA=(typeof hsImgIndex_==='function')?hsImgIndex_():null, adF=ad.replace(/\s*\([^()]*\)\s*$/,'');
+    var pnA=(ad.match(/\(([^()]+)\)\s*$/)||[])[1]||'';   
     if(ACC_IMG_MAP[ad] && (!idxA || idxA[hsImgKey_(ACC_IMG_MAP[ad])])) return ACC_IMG_MAP[ad];
+    if(pnA && idxA && idxA[hsImgKey_(pnA)]) return pnA.trim();
     if(idxA && idxA[hsImgKey_(ad)]) return ad;
     if(idxA && idxA[hsImgKey_(adF)]) return adF;
-    return ACC_IMG_MAP[ad] || null;
+    return ACC_IMG_MAP[ad] || (idxA ? null : (pnA.trim()||null));
   }
 
   var dpD = hasDisplayInDesc(desc);
