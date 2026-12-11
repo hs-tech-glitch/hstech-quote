@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.47 -->
+<!-- 견적기 화면 V6.48 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -577,7 +577,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.47</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.48</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -14476,8 +14476,8 @@ function getImageName(name, code, desc){
   if(/^HM4[1256](?!\d)/.test(n)) return n.slice(0,4);
 
   if(n==='ORIGO10'){
-    var isDuct = c[1]==='D', od = dp(c[2]==='D');
-    return imgVar_((isDuct ? ['Origo10_Duct'] : []).concat(['Origo10']), od);
+    var isDuct = c[1]==='D', isCable = /^[CFK]$/.test(c[1]||''), od = dp(c[2]==='D');
+    return imgVar_((isCable ? ['Origo10_Cable'] : isDuct ? ['Origo10_Duct'] : []).concat(['Origo10']), od);
   }
 
   if(n==='INDIGO200'||n==='INDIGO201'||n==='INDIGO202') return imgVar_(n==='INDIGO200' ? ['INDIGO200','INDIGO201'] : [n,'INDIGO200'], dp(c0==='1'||c0==='2'));
