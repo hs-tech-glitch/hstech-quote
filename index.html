@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.46 -->
+<!-- 견적기 화면 V6.47 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -577,7 +577,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.46</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.47</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -10867,6 +10867,66 @@ var BADGE_COLORS = [ "#0369a1", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#08
 
 var _bmPaletteOpen = null, _bmNewColor = null;
 
+var BADGE_NEW_TYPES = [ [ "엔드유저", "#15803d" ], [ "리셀러", "#7c3aed" ], [ "공사", "#b45309" ], [ "유지보수", "#0e7490" ], [ "장비", "#1d4ed8" ], [ "검교정", "#64748b" ] ];
+
+function _bmTypeColor(t) {
+    var f = BADGE_NEW_TYPES.filter((function(x) {
+        return x[0] === t;
+    }))[0];
+    return f ? f[1] : "";
+}
+
+function initNewBadgeType() {
+    var sel = getEl("bm-new-type");
+    if (!sel) return;
+    if (!sel.options.length) sel.innerHTML = '<option value="">유형 선택</option>' + BADGE_NEW_TYPES.map((function(x) {
+        return '<option value="' + x[0] + '">' + x[0] + "</option>";
+    })).join("");
+    var dl = getEl("bm-new-ind-list"), seen = {}, inds = [];
+    getBadges().forEach((function(b) {
+        var nm = String(b.name || ""), p = nm.indexOf("_");
+        if (p > 0) {
+            var ind = nm.slice(p + 1).trim();
+            if (ind && !seen[ind]) {
+                seen[ind] = 1;
+                inds.push(ind);
+            }
+        }
+    }));
+    inds.sort((function(a, b) {
+        return a.localeCompare(b, "ko");
+    }));
+    if (dl) dl.innerHTML = inds.map((function(x) {
+        return '<option value="' + _bEsc(x) + '">';
+    })).join("");
+    renderNewBadgePreview();
+}
+
+function onNewBadgeType() {
+    var t = (getEl("bm-new-type") || {}).value || "";
+    if (_bmTypeColor(t)) {
+        _bmNewColor = _bmTypeColor(t);
+        renderNewBadgeColor();
+    }
+    renderNewBadgePreview();
+    var inp = getEl("bm-new-name");
+    if (inp && t) inp.focus();
+}
+
+function newBadgeName_(type, ind) {
+    ind = String(ind || "").trim().replace(/\s*_\s*/g, "_");
+    var p = ind.indexOf("_");
+    if (p > 0 && _bmTypeColor(ind.slice(0, p))) ind = ind.slice(p + 1).trim();
+    return type && ind ? type + "_" + ind : "";
+}
+
+function renderNewBadgePreview() {
+    var el = getEl("bm-new-preview");
+    if (!el) return;
+    var t = (getEl("bm-new-type") || {}).value || "", nm = newBadgeName_(t, (getEl("bm-new-name") || {}).value);
+    el.textContent = !t ? "유형을 먼저 고르세요" : nm ? "→ " + nm + (_badgeNameTaken(nm) ? "  (이미 있음)" : "") : "업종을 적으세요";
+}
+
 function pickDefaultBadgeColor() {
     var used = {};
     getBadges().forEach((function(b) {
@@ -10900,9 +10960,10 @@ function _bmPaletteHTML(selected, fnName, argPrefix) {
 
 function openBadgeManager() {
     _bmPaletteOpen = null;
-    _bmNewColor = pickDefaultBadgeColor();
+    _bmNewColor = _bmTypeColor((getEl("bm-new-type") || {}).value) || pickDefaultBadgeColor();
     renderBadgeManagerList();
     renderNewBadgeColor();
+    initNewBadgeType();
     getEl("badge-manager-overlay").style.display = "flex";
 }
 
@@ -10993,11 +11054,49 @@ function _badgeNameTaken(name, exceptId) {
     }));
 }
 
+function reloadBadgesShow_(newId) {
+    fetch(SHEETS_URL, {
+        method: "POST",
+        headers: {
+            "Content-Type": "text/plain"
+        },
+        body: JSON.stringify({
+            action: "loadBadges"
+        })
+    }).then((function(r) {
+        return r.json();
+    })).then((function(d) {
+        if (!d || d.result !== "success" || !d.data || !d.data.length) return;
+        if (_bmOrderTimer) return;
+        _badgesDB = d.data;
+        renderBadgeManagerList();
+        var i = _badgesDB.findIndex((function(b) {
+            return b.id === newId;
+        }));
+        var el = getEl("badge-manager-list"), row = el && i >= 0 ? el.children[i] : null;
+        if (row) {
+            row.scrollIntoView({
+                block: "center"
+            });
+            row.style.transition = "background 1.5s";
+            row.style.background = "#fef9c3";
+            setTimeout((function() {
+                row.style.background = "";
+            }), 1500);
+        }
+    })).catch((function() {}));
+}
+
 function createBadge() {
-    var inp = getEl("bm-new-name");
-    var name = (inp && inp.value || "").trim();
+    var inp = getEl("bm-new-name"), sel = getEl("bm-new-type"), type = sel && sel.value || "";
+    if (!type) {
+        alert("유형(엔드유저·리셀러·공사·유지보수·장비·검교정)을 먼저 고르세요.");
+        if (sel) sel.focus();
+        return;
+    }
+    var name = newBadgeName_(type, inp && inp.value);
     if (!name) {
-        alert("배지 이름을 입력하세요.");
+        alert("업종을 적으세요. (예: 반도체, 방산)");
         if (inp) inp.focus();
         return;
     }
@@ -11006,7 +11105,7 @@ function createBadge() {
         inp.select();
         return;
     }
-    var color = _bmNewColor || pickDefaultBadgeColor();
+    var color = _bmNewColor || _bmTypeColor(type) || pickDefaultBadgeColor();
     fetch(SHEETS_URL, {
         method: "POST",
         headers: {
@@ -11030,12 +11129,14 @@ function createBadge() {
                 order: _badgesDB.length + 1
             });
             inp.value = "";
-            _bmNewColor = pickDefaultBadgeColor();
+            _bmNewColor = _bmTypeColor(type) || pickDefaultBadgeColor();
             renderBadgeManagerList();
             renderNewBadgeColor();
+            initNewBadgeType();
             var el = getEl("badge-manager-list");
             if (el) el.scrollTop = el.scrollHeight;
             inp.focus();
+            reloadBadgesShow_(d.id);
         } else {
             alert("배지 추가 실패: " + (d.message || ""));
         }
@@ -11073,6 +11174,8 @@ function renameBadge(id, newName) {
     }).catch((function() {}));
 }
 
+var _bmOrderTimer = null;
+
 function moveBadge(id, dir) {
     var badges = getBadges();
     var idx = badges.findIndex((function(b) {
@@ -11084,7 +11187,13 @@ function moveBadge(id, dir) {
     badges[idx] = badges[swapIdx];
     badges[swapIdx] = tmp;
     renderBadgeManagerList();
-    var orderedIds = badges.map((function(b) {
+    if (_bmOrderTimer) clearTimeout(_bmOrderTimer);
+    _bmOrderTimer = setTimeout(saveBadgeOrder_, 800);
+}
+
+function saveBadgeOrder_() {
+    _bmOrderTimer = null;
+    var orderedIds = getBadges().map((function(b) {
         return b.id;
     }));
     fetch(SHEETS_URL, {
@@ -11094,9 +11203,16 @@ function moveBadge(id, dir) {
         },
         body: JSON.stringify({
             action: "reorderBadges",
-            orderedIds: orderedIds
+            orderedIds: orderedIds,
+            seq: Date.now()
         })
-    }).catch((function() {}));
+    }).then((function(r) {
+        return r.json();
+    })).then((function(d) {
+        if (!d || d.result !== "success") alert("배지 순서 저장 실패: " + (d && d.message || "") + "\n잠시 뒤 ▲▼를 한 번 더 눌러 주세요.");
+    })).catch((function() {
+        alert("배지 순서 저장 중 오류가 발생했습니다. 잠시 뒤 ▲▼를 한 번 더 눌러 주세요.");
+    }));
 }
 
 function deleteBadgeConfirm(id, name, extra) {
@@ -17489,9 +17605,12 @@ window.onload = function() {
       <div style="font-size:11px;font-weight:700;color:#e2e8f0;margin-bottom:8px;letter-spacing:0.05em;">새 배지 추가</div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button type="button" id="bm-new-color" class="bm-swatch" style="width:22px;height:22px;" onclick="toggleNewBadgePalette()" title="색상 선택"></button>
-        <input type="text" id="bm-new-name" autocomplete="off" placeholder="배지 이름 (예: 반도체, 제약 바이오)" style="flex:1;min-width:0;padding:8px 10px;border:1px solid rgba(255,255,255,0.15);border-radius:var(--radius);font-size:12px;font-family:inherit;background:rgba(255,255,255,0.08);color:#e2e8f0;" onkeydown='if (event.key === "Enter") createBadge()'>
+        <select id="bm-new-type" onchange="onNewBadgeType()" title="유형을 먼저 고르세요" style="flex-shrink:0;padding:8px 6px;border:1px solid rgba(255,255,255,0.15);border-radius:var(--radius);font-size:12px;font-family:inherit;background:#1e2a3a;color:#e2e8f0;"></select>
+        <input type="text" id="bm-new-name" list="bm-new-ind-list" autocomplete="off" placeholder="업종 (예: 반도체, 방산)" style="flex:1;min-width:0;padding:8px 10px;border:1px solid rgba(255,255,255,0.15);border-radius:var(--radius);font-size:12px;font-family:inherit;background:rgba(255,255,255,0.08);color:#e2e8f0;" oninput="renderNewBadgePreview()" onkeydown="if(event.key==='Enter')createBadge();">
         <button onclick="createBadge()" style="padding:8px 18px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">＋ 추가</button>
       </div>
+      <datalist id="bm-new-ind-list"></datalist>
+      <div id="bm-new-preview" style="font-size:11px;color:#94a3b8;padding:6px 0 0 30px;min-height:14px;"></div>
       <div id="bm-new-palette" class="bm-palette" style="display:none;padding:10px 0 0 30px;"></div>
     </div>
   </div>
