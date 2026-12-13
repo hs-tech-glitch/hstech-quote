@@ -1,4 +1,4 @@
-<!-- 견적기 화면 V6.48 -->
+<!-- 견적기 화면 V6.49 -->
 <!DOCTYPE html>
 
 <html lang="ko">
@@ -577,7 +577,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:7px;">
         <div class="subtitle">견적서 작성 시스템</div>
         <div style="text-align:right;">
-          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.48</div>
+          <div id="version-badge" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em;">Built by DUCK ✦ V6.49</div>
           <div id="pb-label" style="font-size:9px; color:#e2e8f0; letter-spacing:0.03em; margin-top:2px; cursor:help;">Price Book 2026-03-26</div>
         </div>
       </div>
@@ -625,6 +625,7 @@
               <input type="text" id="sp-new-name" autocomplete="off" placeholder="이름 (예: 황덕영 대리)" style="padding:7px 10px; border:1px solid rgba(255,255,255,0.15); border-radius:var(--radius); font-size:12px; font-family:inherit; background:rgba(255,255,255,0.08); color:#e2e8f0;">
               <input type="text" id="sp-new-tel" autocomplete="off" placeholder="전화번호" style="padding:7px 10px; border:1px solid rgba(255,255,255,0.15); border-radius:var(--radius); font-size:12px; font-family:inherit; background:rgba(255,255,255,0.08); color:#e2e8f0;">
             </div>
+            <input type="email" id="sp-new-email" autocomplete="off" placeholder="메일 (예: dy.hwang@hs-tech.co.kr — 비우면 hs-tech@hs-tech.co.kr)" style="width:100%; padding:7px 10px; border:1px solid rgba(255,255,255,0.15); border-radius:var(--radius); font-size:12px; font-family:inherit; background:rgba(255,255,255,0.08); color:#e2e8f0; margin-bottom:6px; box-sizing:border-box;">
             <input type="number" id="sp-new-docnum" autocomplete="off" placeholder="문서번호 시작값 (기본: 1)" min="1" style="width:100%; padding:7px 10px; border:1px solid rgba(255,255,255,0.15); border-radius:var(--radius); font-size:12px; font-family:inherit; background:rgba(255,255,255,0.08); color:#e2e8f0; margin-bottom:8px; box-sizing:border-box;">
             <button onclick="addSalesperson()" style="padding:8px 20px; background:var(--accent); color:#fff; border:none; border-radius:var(--radius); font-size:13px; font-weight:700; cursor:pointer; font-family:inherit;">＋ 추가</button>
           </div>
@@ -9723,6 +9724,11 @@ function updateValidityDate() {
     badge.textContent = y + "년 " + m + "월 " + day + "일까지";
 }
 
+function spEmail_(name) {
+    const sp = getSalespersons().find((s => s.name === name));
+    return sp && sp.email ? String(sp.email).trim() : "hs-tech@hs-tech.co.kr";
+}
+
 function getSalespersons() {
     const list = lsGet("hs_salespersons", [ {
         name: "황덕영 대리",
@@ -9763,7 +9769,7 @@ function closeSpManager() {
 
 function renderSpList() {
     const list = getSalespersons();
-    getEl("sp-list").innerHTML = list.map(((sp, i) => '<div style="display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.08);">' + '<div style="display:flex;gap:6px;align-items:center;">' + '<input type="text" id="sp-name-' + i + '" value="' + sp.name + '" style="flex:1;padding:4px 7px;border:1px solid rgba(255,255,255,0.15);border-radius:4px;background:rgba(255,255,255,0.07);color:#e2e8f0;font-size:12px;font-weight:600;">' + '<input type="text" id="sp-tel-' + i + '" value="' + (sp.tel || "") + '" placeholder="전화번호" style="width:120px;padding:4px 7px;border:1px solid rgba(255,255,255,0.15);border-radius:4px;background:rgba(255,255,255,0.07);color:#e2e8f0;font-size:12px;">' + '<button onclick="deleteSalesperson(' + i + ')" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:16px;line-height:1;padding:0 2px;">✕</button>' + "</div>" + '<div style="display:flex;gap:6px;align-items:center;font-size:10.5px;color:#94a3b8;">' + "<span>시작:</span>" + '<input type="number" id="sp-start-' + i + '" value="' + (sp.startNum || 1) + '" min="1" style="width:60px;padding:2px 5px;border:1px solid rgba(255,255,255,0.15);border-radius:4px;background:rgba(255,255,255,0.05);color:#e2e8f0;font-size:10.5px;">' + '<button onclick="updateSalesperson(' + i + ')" style="margin-left:auto;padding:3px 10px;background:var(--accent);color:#fff;border:none;border-radius:4px;font-size:10px;cursor:pointer;font-weight:700;">저장</button>' + "</div>" + "</div>")).join("");
+    getEl("sp-list").innerHTML = list.map(((sp, i) => '<div style="display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.08);">' + '<div style="display:flex;gap:6px;align-items:center;">' + '<input type="text" id="sp-name-' + i + '" value="' + sp.name + '" style="flex:1;padding:4px 7px;border:1px solid rgba(255,255,255,0.15);border-radius:4px;background:rgba(255,255,255,0.07);color:#e2e8f0;font-size:12px;font-weight:600;">' + '<input type="text" id="sp-tel-' + i + '" value="' + (sp.tel || "") + '" placeholder="전화번호" style="width:120px;padding:4px 7px;border:1px solid rgba(255,255,255,0.15);border-radius:4px;background:rgba(255,255,255,0.07);color:#e2e8f0;font-size:12px;">' + '<button onclick="deleteSalesperson(' + i + ')" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:16px;line-height:1;padding:0 2px;">✕</button>' + "</div>" + '<input type="email" id="sp-email-' + i + '" value="' + (sp.email || "") + '" placeholder="메일 (비우면 hs-tech@hs-tech.co.kr)" style="padding:4px 7px;border:1px solid rgba(255,255,255,0.15);border-radius:4px;background:rgba(255,255,255,0.07);color:#e2e8f0;font-size:12px;">' + '<div style="display:flex;gap:6px;align-items:center;font-size:10.5px;color:#94a3b8;">' + "<span>시작:</span>" + '<input type="number" id="sp-start-' + i + '" value="' + (sp.startNum || 1) + '" min="1" style="width:60px;padding:2px 5px;border:1px solid rgba(255,255,255,0.15);border-radius:4px;background:rgba(255,255,255,0.05);color:#e2e8f0;font-size:10.5px;">' + '<button onclick="updateSalesperson(' + i + ')" style="margin-left:auto;padding:3px 10px;background:var(--accent);color:#fff;border:none;border-radius:4px;font-size:10px;cursor:pointer;font-weight:700;">저장</button>' + "</div>" + "</div>")).join("");
 }
 
 function updateSalesperson(i) {
@@ -9772,6 +9778,7 @@ function updateSalesperson(i) {
     const newName = (getEl("sp-name-" + i)?.value || "").trim();
     const newTel = (getEl("sp-tel-" + i)?.value || "").trim();
     const newStart = parseInt(getEl("sp-start-" + i)?.value) || 1;
+    const newEmail = (getEl("sp-email-" + i)?.value || "").trim();
     if (!newName) {
         alert("이름을 입력해주세요.");
         return;
@@ -9779,7 +9786,8 @@ function updateSalesperson(i) {
     list[i] = {
         name: newName,
         tel: newTel,
-        startNum: newStart
+        startNum: newStart,
+        email: newEmail
     };
     saveSalespersons(list);
     renderSalespersonSelect();
@@ -9791,6 +9799,7 @@ function addSalesperson() {
     const name = (getEl("sp-new-name")?.value || "").trim();
     const tel = (getEl("sp-new-tel")?.value || "").trim();
     const startNum = parseInt(getEl("sp-new-docnum")?.value) || 1;
+    const email = (getEl("sp-new-email")?.value || "").trim();
     if (!name) {
         alert("이름을 입력해주세요.");
         return;
@@ -9803,7 +9812,8 @@ function addSalesperson() {
     list.push({
         name: name,
         tel: tel,
-        startNum: startNum
+        startNum: startNum,
+        email: email
     });
     saveSalespersons(list);
     renderSalespersonSelect();
@@ -9812,6 +9822,7 @@ function addSalesperson() {
     getEl("sp-new-name").value = "";
     getEl("sp-new-tel").value = "";
     getEl("sp-new-docnum").value = "";
+    if (getEl("sp-new-email")) getEl("sp-new-email").value = "";
 }
 
 function deleteSalesperson(idx) {
@@ -14251,7 +14262,7 @@ function buildQuoteHTML() {
     })).join("");
     const noteHTML = noteText ? noteText.split("\n").map((l => '<div class="remark-item">' + l + "</div>")).join("") : "";
     const valLine = validityBadge ? "<div>※ 본 견적은 " + validityBadge.replace(/까지$/, "") + "까지 유효합니다.</div>" : "<div>※ 본 견적은 발행일로부터 2주간 유효합니다.</div>";
-    return '<div class="quote-doc">' + '<div class="quote-title">견 &nbsp; 적 &nbsp; 서</div>' + '<div class="quote-date">' + date + "</div>" + '<div class="quote-meta">' + '<div class="quote-meta-left">' + '<div class="meta-row"><span class="meta-label">문서번호</span><strong style="color:#1a3a5c;">' + docNum + "</strong></div>" + '<div class="meta-row"><span class="meta-label">수&nbsp;&nbsp;&nbsp;&nbsp;신</span>' + recipient + "</div>" + '<div class="meta-row"><span class="meta-label">연 락 처</span>' + recipientTel + "</div>" + '<div class="meta-row"><span class="meta-label">물 품 명</span>' + itemName + "</div>" + '<div class="meta-row"><span class="meta-label">견적금액</span><strong style="font-size:14px;color:#1a3a5c;">₩' + grand.toLocaleString("ko-KR") + "</strong></div>" + '<div class="meta-validity">' + valLine + "<div>※ 본 견적은 " + brandCfg().curWord + "(송금보낼때 기준) = " + threshold.toLocaleString() + "원을 초과 시 재견적이 필요합니다.</div></div>" + "</div>" + '<div class="quote-meta-right">' + '<div style="display:flex;justify-content:space-between;align-items:flex-start;">' + '<div><div class="company-name">에이치에스테크 주식회사</div><div class="company-en">HS TECH Co. Ltd</div>' + '<div class="company-sub">경기도 성남시 분당구 대왕판교로 670<br>유스페이스2 B동 1001호 (우)13494</div></div>' + '<img src="' + STAMP + '" style="width:65px;height:65px;opacity:0.85;flex-shrink:0;margin-left:8px;" alt="직인">' + "</div>" + '<div class="manager-block">' + '<div class="mgr-row"><span><strong>담당자</strong> : ' + spName + "</span><span><strong>HP</strong> : " + spTel + "</span></div>" + '<div class="mgr-row"><span><strong>Tel</strong> : 070-4346-1844</span><span><strong>Fax</strong> : 031-8016-3510</span></div>' + '<div class="mgr-row"><span><strong>e-mail</strong> : hs-tech@hs-tech.co.kr</span></div>' + "</div>" + "</div>" + "</div>" + (noteHTML ? '<div class="note-box">' + noteHTML + "</div>" : "") + '<div class="quote-note" style="display:flex;justify-content:space-between;align-items:baseline;"><span>아래와 같이 견적합니다.</span><span style="font-size:11px;font-weight:400;color:#555;">(단위: 원)</span></div>' + '<table class="quote-table"><thead><tr>' + '<th style="width:85px;">품 명</th><th style="width:70px;">이미지</th><th>상세 내용</th><th style="width:34px;">단위</th>' + '<th style="width:34px;">수량</th><th style="width:90px;">단 가</th><th style="width:95px;">금액 (부가세별도)</th>' + "</tr></thead><tbody>" + rowsHTML + "</tbody>" + '<tfoot><tr class="quote-total-row"><td colspan="6">TOTAL (부가세 별도 금액)</td><td>' + sub.toLocaleString("ko-KR") + "</td></tr>" + '<tr class="quote-grand-row"><td colspan="6">TOTAL (부가세 포함 금액)</td><td>' + grand.toLocaleString("ko-KR") + "</td></tr></tfoot></table>" + '<div class="quote-remark"><div class="remark-title">Remark</div>' + '<div class="remark-item">1. 부가세별도</div>' + '<div class="remark-item">2. 납기 : ' + deliveryText + "</div>" + '<div class="remark-item">3. 대금지불조건 : ' + remark + "</div>" + "<div class=\"remark-item\">4. 납품 조건 : 귀사 지정 국내 장소 도착 (해외 운송 및 수출 포장 별도)</div>" + brandCfg().remark4 + "</div></div>";
+    return '<div class="quote-doc">' + '<div class="quote-title">견 &nbsp; 적 &nbsp; 서</div>' + '<div class="quote-date">' + date + "</div>" + '<div class="quote-meta">' + '<div class="quote-meta-left">' + '<div class="meta-row"><span class="meta-label">문서번호</span><strong style="color:#1a3a5c;">' + docNum + "</strong></div>" + '<div class="meta-row"><span class="meta-label">수&nbsp;&nbsp;&nbsp;&nbsp;신</span>' + recipient + "</div>" + '<div class="meta-row"><span class="meta-label">연 락 처</span>' + recipientTel + "</div>" + '<div class="meta-row"><span class="meta-label">물 품 명</span>' + itemName + "</div>" + '<div class="meta-row"><span class="meta-label">견적금액</span><strong style="font-size:14px;color:#1a3a5c;">₩' + grand.toLocaleString("ko-KR") + "</strong></div>" + '<div class="meta-validity">' + valLine + "<div>※ 본 견적은 " + brandCfg().curWord + "(송금보낼때 기준) = " + threshold.toLocaleString() + "원을 초과 시 재견적이 필요합니다.</div></div>" + "</div>" + '<div class="quote-meta-right">' + '<div style="display:flex;justify-content:space-between;align-items:flex-start;">' + '<div><div class="company-name">에이치에스테크 주식회사</div><div class="company-en">HS TECH Co. Ltd</div>' + '<div class="company-sub">경기도 성남시 분당구 대왕판교로 670<br>유스페이스2 B동 1001호 (우)13494</div></div>' + '<img src="' + STAMP + '" style="width:65px;height:65px;opacity:0.85;flex-shrink:0;margin-left:8px;" alt="직인">' + "</div>" + '<div class="manager-block">' + '<div class="mgr-row"><span><strong>담당자</strong> : ' + spName + "</span><span><strong>HP</strong> : " + spTel + "</span></div>" + '<div class="mgr-row"><span><strong>Tel</strong> : 070-4346-1844</span><span><strong>Fax</strong> : 031-8016-3510</span></div>' + '<div class="mgr-row"><span><strong>e-mail</strong> : ' + spEmail_(spName) + "</span></div>" + "</div>" + "</div>" + "</div>" + (noteHTML ? '<div class="note-box">' + noteHTML + "</div>" : "") + '<div class="quote-note" style="display:flex;justify-content:space-between;align-items:baseline;"><span>아래와 같이 견적합니다.</span><span style="font-size:11px;font-weight:400;color:#555;">(단위: 원)</span></div>' + '<table class="quote-table"><thead><tr>' + '<th style="width:85px;">품 명</th><th style="width:70px;">이미지</th><th>상세 내용</th><th style="width:34px;">단위</th>' + '<th style="width:34px;">수량</th><th style="width:90px;">단 가</th><th style="width:95px;">금액 (부가세별도)</th>' + "</tr></thead><tbody>" + rowsHTML + "</tbody>" + '<tfoot><tr class="quote-total-row"><td colspan="6">TOTAL (부가세 별도 금액)</td><td>' + sub.toLocaleString("ko-KR") + "</td></tr>" + '<tr class="quote-grand-row"><td colspan="6">TOTAL (부가세 포함 금액)</td><td>' + grand.toLocaleString("ko-KR") + "</td></tr></tfoot></table>" + '<div class="quote-remark"><div class="remark-title">Remark</div>' + '<div class="remark-item">1. 부가세별도</div>' + '<div class="remark-item">2. 납기 : ' + deliveryText + "</div>" + '<div class="remark-item">3. 대금지불조건 : ' + remark + "</div>" + "<div class=\"remark-item\">4. 납품 조건 : 귀사 지정 국내 장소 도착 (해외 운송 및 수출 포장 별도)</div>" + brandCfg().remark4 + "</div></div>";
 }
 
 function getQuoteCSS() {
